@@ -1,23 +1,15 @@
+#ifdef TBB_MALLOC
+
+#include <new>
 #include <tbb/scalable_allocator.h>
 
-// No retry loop because we assume that scalable_malloc does
-// all it takes to allocate the memory, so calling it repeatedly
-// will not improve the situation at all
-//
-// No use of std::new_handler because it cannot be done in portable
-// and thread-safe way (see sidebar)
-//
-// We throw std::bad_alloc() when scalable_malloc returns NULL
-//(we return NULL if it is a no-throw implementation)
-
-// Code is from Intel threading building blocks
-
+// Intel TBB scalable allocator overrides (optional, disabled by default on Linux)
 
 void* operator new (size_t size)
 {
 	if (size == 0) size = 1;
 	void* ptr = scalable_malloc(size);
-	if (ptr == NULL) {
+	if (ptr == nullptr) {
 		throw std::bad_alloc();
 	}
 	return ptr;
@@ -25,46 +17,49 @@ void* operator new (size_t size)
 
 void* operator new[] (size_t size)
 {
+	if (size == 0) size = 1;
 	void* ptr = scalable_malloc(size);
-	if (ptr == NULL) {
+	if (ptr == nullptr) {
 		throw std::bad_alloc();
 	}
 	return ptr;
 }
 
-void* operator new (size_t size, const std::nothrow_t&)
+void* operator new (size_t size, const std::nothrow_t&) noexcept
 {
 	if (size == 0) size = 1;
 	if (void* ptr = scalable_malloc(size))
 		return ptr;
-	return NULL;
+	return nullptr;
 }
 
-void* operator new[] (size_t size, const std::nothrow_t&)
+void* operator new[] (size_t size, const std::nothrow_t&) noexcept
 {
 	return operator new (size, std::nothrow);
 }
 
-void operator delete (void* ptr)
+void operator delete (void* ptr) noexcept
 {
-	if (ptr != NULL) {
+	if (ptr != nullptr) {
 		scalable_free(ptr);
 	}
 }
 
-void operator delete[] (void* ptr)
+void operator delete[] (void* ptr) noexcept
 {
 	operator delete (ptr);
 }
 
-void operator delete (void* ptr, const std::nothrow_t&)
+void operator delete (void* ptr, const std::nothrow_t&) noexcept
 {
-	if (ptr != NULL) {
+	if (ptr != nullptr) {
 		scalable_free(ptr);
 	}
 }
 
-void operator delete[] (void* ptr, const std::nothrow_t&)
+void operator delete[] (void* ptr, const std::nothrow_t&) noexcept
 {
 	operator delete(ptr, std::nothrow);
 }
+
+#endif
