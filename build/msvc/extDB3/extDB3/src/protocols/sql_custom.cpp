@@ -476,7 +476,10 @@ bool SQL_CUSTOM::query(std::string &input_str, std::string &result, std::vector<
 		}
 		try
 		{
-			auto &session_query_itr = session.data->query;
+			if (extension_ptr->ext_info.console_enabled)
+			{
+				extension_ptr->logger->debug("[SQL_CUSTOM:RAW] {0}", sql_str);
+			}
 			session.data->query.send(sql_str);
 			//session.data->query.get(insertID, result_vec); // TODO: OUTPUT OPTIONS SUPPORT
 			session.data->query.get(sql.output_options, calls_itr->second.strip_chars, calls_itr->second.strip_chars_mode, insertID, result_vec);
@@ -644,6 +647,10 @@ bool SQL_CUSTOM::preparedStatementExecute(std::string &input_str, std::string &r
 		}
 		try
 		{
+			if (extension_ptr->ext_info.console_enabled)
+			{
+				extension_ptr->logger->debug("[SQL_CUSTOM:PREP] {0} | {1}", callname, calls_itr->second.sql[sql_index].sql);
+			}
 			session_statement_itr = &session.data->statements[callname][sql_index];
 			session_statement_itr->bindParams(processed_inputs);
 			session_statement_itr->execute(calls_itr->second.sql[sql_index].output_options, calls_itr->second.strip_chars, calls_itr->second.strip_chars_mode, insertID, result_vec);
@@ -789,6 +796,10 @@ bool SQL_CUSTOM::executeCall(const std::string &callname, std::string &input_str
 		#ifdef DEBUG_LOGGING
 			extension_ptr->logger->info("extDB3: SQL_CUSTOM: Trace: Result: {0}", result);
 		#endif
+		if (extension_ptr->ext_info.console_enabled)
+		{
+			extension_ptr->logger->debug("[SQL_CUSTOM] {0} -> ({1} rows): {2}", callname, result_vec.size(), result.size() > 256 ? (result.substr(0, 256) + "...") : result);
+		}
 	}
 	catch (extDB3Exception &e)
 	{

@@ -83,6 +83,10 @@ bool SQL::callProtocol(std::string input_str, std::string &result, const bool as
 	#ifdef DEBUG_LOGGING
 		extension_ptr->logger->info("extDB3: SQL: Trace: Input: {0}", input_str);
 	#endif
+	if (extension_ptr->ext_info.console_enabled)
+	{
+		extension_ptr->logger->debug("[SQL] Query: {0}", input_str);
+	}
 	try
 	{
 		std::string insertID = "0";
@@ -124,6 +128,10 @@ bool SQL::callProtocol(std::string input_str, std::string &result, const bool as
 		#ifdef DEBUG_LOGGING
 			extension_ptr->logger->info("extDB3: SQL: Trace: Result: {0}", result);
 		#endif
+		if (extension_ptr->ext_info.console_enabled)
+		{
+			extension_ptr->logger->debug("[SQL] Result ({0} rows): {1}", result_vec.size(), result.size() > 256 ? (result.substr(0, 256) + "...") : result);
+		}
 	}
 	catch (MariaDBQueryException &e)
 	{

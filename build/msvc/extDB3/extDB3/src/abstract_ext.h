@@ -41,6 +41,7 @@ public:
 		bool allow_reset = false;
 
 		bool logger_flush = true;
+		bool console_enabled = false;
 
 		bool extDB_lock = false;
 		std::string extDB_lockCode;

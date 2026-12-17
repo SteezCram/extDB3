@@ -45,6 +45,7 @@ public:
 private:
 	// Config File
 	boost::property_tree::ptree ptree;
+	bool allocated_console = false;
 
 	// Input
 	std::string::size_type input_str_length = 0;

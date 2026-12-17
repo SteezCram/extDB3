@@ -32,6 +32,15 @@
 #include "protocols/log.h"
 #include "spdlog/common.h"
 #include "spdlog/spdlog.h"
+#include "spdlog/sinks/file_sinks.h"
+#include "spdlog/sinks/stdout_sinks.h"
+
+#ifdef _WIN32
+#include <windows.h>
+#include "spdlog/sinks/wincolor_sink.h"
+#else
+#include "spdlog/sinks/ansicolor_sink.h"
+#endif
 
 #ifdef _MSC_VER
 #pragma warning(disable : 4996)
@@ -168,6 +177,7 @@ Ext::Ext(std::string shared_library_path)
 		{
 			boost::property_tree::ini_parser::read_ini(config_path.string(), ptree);
 			ext_info.logger_flush = ptree.get("Log.Flush", true);
+			ext_info.console_enabled = ptree.get("Log.Console", ptree.get("Main.Console", false));
 
 			if ((ptree.get("Main.Randomize Config File", false)) && (!conf_randomized))
 			{
@@ -211,12 +221,83 @@ Ext::Ext(std::string shared_library_path)
 		log_relative_path /= std::to_string(tm.tm_hour) + "-" + std::to_string(tm.tm_min) + "-" + std::to_string(tm.tm_sec);
 
 		spdlog::drop("extDB3 File Logger");
-		logger = spdlog::rotating_logger_mt("extDB3 File Logger", log_relative_path.make_preferred().string(), 1048576 * 100, 3);
+		std::vector<spdlog::sink_ptr> log_sinks;
+		auto file_sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(
+			log_relative_path.make_preferred().string(),
+			SPDLOG_FILENAME_T("log"),
+			1048576 * 100,
+			3
+		);
+		#ifdef DEBUG_LOGGING
+			file_sink->set_level(spdlog::level::debug);
+		#else
+			file_sink->set_level(spdlog::level::info);
+		#endif
+		log_sinks.push_back(file_sink);
+
+		#ifndef TEST_APP
+		if (ext_info.console_enabled)
+		{
+			#ifdef _WIN32
+				if (GetConsoleWindow() == nullptr)
+				{
+					if (AllocConsole())
+					{
+						allocated_console = true;
+					}
+				}
+				HWND console_hwnd = GetConsoleWindow();
+				if (console_hwnd != nullptr)
+				{
+					SetConsoleTitleA("extDB3 v" EXTDB_VERSION " - Live Console");
+					HMENU sys_menu = GetSystemMenu(console_hwnd, FALSE);
+					if (sys_menu != nullptr)
+					{
+						DeleteMenu(sys_menu, SC_CLOSE, MF_BYCOMMAND);
+					}
+				}
+				FILE *con_out = nullptr;
+				FILE *con_err = nullptr;
+				freopen_s(&con_out, "CONOUT$", "w", stdout);
+				freopen_s(&con_err, "CONOUT$", "w", stderr);
+
+				HANDLE h_stdout = GetStdHandle(STD_OUTPUT_HANDLE);
+				if (h_stdout != nullptr && h_stdout != INVALID_HANDLE_VALUE)
+				{
+					auto color_sink = std::make_shared<spdlog::sinks::wincolor_stdout_sink_mt>();
+					color_sink->set_color(spdlog::level::trace, FOREGROUND_GREEN | FOREGROUND_BLUE | FOREGROUND_INTENSITY);
+					color_sink->set_color(spdlog::level::debug, FOREGROUND_GREEN | FOREGROUND_BLUE | FOREGROUND_INTENSITY);
+					color_sink->set_color(spdlog::level::info, FOREGROUND_GREEN | FOREGROUND_INTENSITY);
+					color_sink->set_color(spdlog::level::warn, FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_INTENSITY);
+					color_sink->set_color(spdlog::level::err, FOREGROUND_RED | FOREGROUND_INTENSITY);
+					color_sink->set_color(spdlog::level::critical, BACKGROUND_RED | FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE | FOREGROUND_INTENSITY);
+					color_sink->set_level(spdlog::level::debug);
+					log_sinks.push_back(color_sink);
+				}
+			#else
+				auto color_sink = std::make_shared<spdlog::sinks::ansicolor_sink>(spdlog::sinks::stdout_sink_mt::instance());
+				color_sink->set_color(spdlog::level::trace, color_sink->cyan);
+				color_sink->set_color(spdlog::level::debug, color_sink->cyan);
+				color_sink->set_color(spdlog::level::info, color_sink->green);
+				color_sink->set_color(spdlog::level::warn, color_sink->yellow + color_sink->bold);
+				color_sink->set_color(spdlog::level::err, color_sink->red + color_sink->bold);
+				color_sink->set_color(spdlog::level::critical, color_sink->bold + color_sink->on_red);
+				color_sink->set_level(spdlog::level::debug);
+				log_sinks.push_back(color_sink);
+			#endif
+		}
+		#endif
+
+		logger = std::make_shared<spdlog::logger>("extDB3 File Logger", log_sinks.begin(), log_sinks.end());
+		spdlog::register_logger(logger);
 
 		if (ext_info.logger_flush)
-			logger->flush_on(spdlog::level::info);
-		spdlog::set_level(spdlog::level::info);
-		spdlog::set_pattern("%v");
+			logger->flush_on(ext_info.console_enabled ? spdlog::level::debug : spdlog::level::info);
+		logger->set_level((ext_info.console_enabled) ? spdlog::level::debug : spdlog::level::info);
+		#ifdef DEBUG_LOGGING
+			logger->set_level(spdlog::level::debug);
+		#endif
+		logger->set_pattern("%v");
 
 		logger->info("");
 		logger->info("extDB3: https://github.com/SteezCram/extDB3/wiki");
@@ -288,7 +369,7 @@ Ext::Ext(std::string shared_library_path)
 			ext_info.allow_reset = ptree.get("Main.Allow Reset", false);
 
 			// Start Threads + ASIO
-			ext_info.max_threads = ptree.get("Main.Threads", 0);
+			ext_info.max_threads = ptree.get("Main.Threads", ptree.get("Main.Thread", 0));
 			int detected_cpu_cores = static_cast<int>(std::thread::hardware_concurrency());
 			if (ext_info.max_threads <= 0)
 			{
@@ -332,10 +413,14 @@ Ext::Ext(std::string shared_library_path)
 			logger->info("");
 
 			#ifdef _WIN32
-				spdlog::set_pattern("[%H:%M:%S:%f %z] [Thread %t] %v");
+				logger->set_pattern(ext_info.console_enabled ? "[%H:%M:%S:%f] [%l] [T%t] %v" : "[%H:%M:%S:%f %z] [Thread %t] %v");
 			#else
-				spdlog::set_pattern("[%H:%M:%S %z] [Thread %t] %v");
+				logger->set_pattern(ext_info.console_enabled ? "[%H:%M:%S] [%l] [T%t] %v" : "[%H:%M:%S %z] [Thread %t] %v");
 			#endif
+			if (ext_info.console_enabled)
+			{
+				logger->info("extDB3: Live color console enabled (cyan=query, green=info, yellow=warn, red=error)");
+			}
 		}
 	}
 	catch (boost::property_tree::ini_parser::ini_parser_error const &e)
@@ -370,6 +455,13 @@ Ext::~Ext(void)
 	mariadb_databases.clear();
 	mysql_library_end();
 	spdlog::drop_all();
+	#ifdef _WIN32
+		if (allocated_console)
+		{
+			FreeConsole();
+			allocated_console = false;
+		}
+	#endif
 }
 
 
