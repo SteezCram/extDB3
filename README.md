@@ -3,6 +3,12 @@ I have created this repository as an archive to download extDB3, since the repos
 
 Both Linux (`extDB3.so`, `extDB3_x64.so`) and Windows (`extDB3.dll`, `extDB3_x64.dll`) x86 & x64 binaries are included (**v1.035**).
 
+# Description
+extDB3 is an Arma3 Addon for connecting to Databases (currently only MariaDB/MySQL).
+The main purpose for extDB3 is for persistent missions in Arma.
+Note it will require some knowledge about SQF & SQL to use.
+extDB3 is also designed to be flexible & secure at the same time.
+
 ### Requirements (v1.034+ / v1.035)
 - **Windows:** Both `extDB3.dll` (32-bit) and `extDB3_x64.dll` (64-bit) are statically linked (`/MT`, static MariaDB Connector/C, Windows Schannel TLS) with **no `tbbmalloc.dll` / `tbbmalloc_x64.dll`, `libmariadb.dll`, or VC++ Redistributable dependency**.
 - **Linux:** Both `extDB3.so` (32-bit) and `extDB3_x64.so` (64-bit) are statically linked against `libstdc++`, `libgcc`, and MariaDB Connector/C with **no `libtbb2` / `libtbbmalloc2` / `libtbb2:i386` dependency**.
@@ -41,12 +47,6 @@ cmake --build build-win-x64 --config Release --parallel
   - Modern: `"extDB3" callExtension ["BEGUID", ["76561198012345678"]]`
 - **Live Color Console (`[Log] Console = true` in `extdb3-conf.ini`):**
   - Opens a color console window on Windows (or colored ANSI stdout on Linux) streaming live SQL queries (`cyan`), info (`green`), warnings (`yellow`), and errors (`red`).
-
-# Description
-extDB3 is an Arma3 Addon for connecting to Databases (currently only MariaDB/MySQL).
-The main purpose for extDB3 is for persistent missions in Arma.
-Note it will require some knowledge about SQF & SQL to use.
-extDB3 is also designed to be flexible & secure at the same time.
 
 ### License
 "extDB3 Addon" is distributed under GPLv3 or later
