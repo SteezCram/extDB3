@@ -118,6 +118,9 @@ function(extdb3_configure_target TARGET_NAME)
         target_compile_options(${TARGET_NAME} PRIVATE
             -fPIC
             -fvisibility=hidden
+            -fvisibility-inlines-hidden
+            -ffunction-sections
+            -fdata-sections
             -Wall
             -Wextra
             -Wno-unused-parameter
@@ -130,6 +133,7 @@ function(extdb3_configure_target TARGET_NAME)
         target_link_options(${TARGET_NAME} PRIVATE
             -static-libstdc++
             -static-libgcc
+            -Wl,--gc-sections
             -Wl,--exclude-libs,ALL
         )
 
@@ -176,6 +180,11 @@ if(BUILD_EXTENSION)
         OUTPUT_NAME "${EXTDB3_LIB_NAME}"
     )
     extdb3_configure_target(${EXTDB3_LIB_NAME})
+    if(UNIX)
+        set(EXTDB3_VERSION_SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/extdb3_exports.map")
+        file(WRITE "${EXTDB3_VERSION_SCRIPT}" "{\n  global:\n    RVExtension;\n    RVExtensionVersion;\n    RVExtensionArgs;\n  local:\n    *;\n};\n")
+        target_link_options(${EXTDB3_LIB_NAME} PRIVATE "-Wl,--version-script=${EXTDB3_VERSION_SCRIPT}")
+    endif()
 endif()
 
 if(BUILD_TEST_APP)
