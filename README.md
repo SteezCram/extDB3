@@ -1,9 +1,23 @@
 # extDB3
 I have created this repository as an archive to download extDB3, since the repository was closed by bitbucket https://bitbucket.org/torndeco/extdb3/.
 
-A x64 version for Linux is now available! 
+Both Linux x86 (`extDB3.so`) and Linux x64 (`extDB3_x64.so`) binaries are included (v1.034).
 
-I released a new version for Windows that changes small things in the library.
+### Linux Requirements (v1.034+)
+- As of **v1.034**, both `extDB3.so` (32-bit) and `extDB3_x64.so` (64-bit) are statically linked against `libstdc++`, `libgcc`, and MariaDB Connector/C with **no `libtbb2` / `libtbbmalloc2` / `libtbb2:i386` dependency**.
+- No extra `apt` packages are required on modern Debian 12+, Ubuntu 22.04/24.04+, or container hosts (Pterodactyl/Docker).
+- *(Note for legacy v1.031–v1.033 binaries on Debian 12+: `libtbb2` was removed and replaced by `libtbbmalloc2` — upgrade to v1.034 to avoid TBB altogether.)*
+
+### Building on Linux (x64 & x86)
+```bash
+# 64-bit (extDB3_x64.so)
+cmake -S . -B build-linux-x64 -DCMAKE_BUILD_TYPE=Release
+cmake --build build-linux-x64 --parallel
+
+# 32-bit (extDB3.so)
+cmake -S . -B build-linux-x86 -DCMAKE_BUILD_TYPE=Release -DBUILD_32BIT=ON
+cmake --build build-linux-x86 --parallel
+```
 
 # Description
 extDB3 is an Arma3 Addon for connecting to Databases (currently only MariaDB/MySQL).
