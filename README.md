@@ -9,15 +9,19 @@ Both Linux (`extDB3.so`, `extDB3_x64.so`) and Windows (`extDB3.dll`, `extDB3_x64
 - No extra `apt` packages are required on modern Debian 12+, Ubuntu 22.04/24.04+, or container hosts (Pterodactyl/Docker).
 - *(Note for legacy v1.031–v1.033 binaries on Debian 12+: `libtbb2` was removed and replaced by `libtbbmalloc2` — upgrade to v1.035 to avoid TBB altogether.)*
 
-### Building on Linux (x64 & x86)
+### Building from Source (Linux & Windows)
 ```bash
-# 64-bit (extDB3_x64.so)
+# Linux 64-bit (extDB3_x64.so)
 cmake -S . -B build-linux-x64 -DCMAKE_BUILD_TYPE=Release
 cmake --build build-linux-x64 --parallel
 
-# 32-bit (extDB3.so)
+# Linux 32-bit (extDB3.so)
 cmake -S . -B build-linux-x86 -DCMAKE_BUILD_TYPE=Release -DBUILD_32BIT=ON
 cmake --build build-linux-x86 --parallel
+
+# Windows 64-bit / 32-bit (Visual Studio 2022, static /MT)
+cmake -S . -B build-win-x64 -G "Visual Studio 17 2022" -A x64 -DBOOST_ROOT=... -DMARIADB_INCLUDE_DIR=... -DMARIADB_LIBRARY=...
+cmake --build build-win-x64 --config Release --parallel
 ```
 
 ### New Features in v1.035

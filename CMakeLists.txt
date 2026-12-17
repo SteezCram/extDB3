@@ -16,8 +16,8 @@ option(USE_TBB_MALLOC "Use Intel TBB scalable allocator" OFF)
 option(DEBUG_LOGGING "Enable extDB3 debug logging" OFF)
 option(DEBUG_TESTING "Enable extDB3 console testing output" OFF)
 
-set(EXTDB3_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/build/msvc/extDB3/extDB3/src")
-set(EXTDB3_3RDPARTY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Optional/legacy/original_source_code/3rdparty")
+set(EXTDB3_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
+set(EXTDB3_3RDPARTY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty")
 
 set(EXTDB3_COMMON_SOURCES
     "${EXTDB3_SRC_DIR}/ext.cpp"

@@ -1,0 +1,14 @@
+build/
+build-*/
+out/
+.vs/
+*.aps
+*.bak
+*.user
+*.suo
+*.pdb
+*.ilk
+*.exp
+*.lib
+CMakeUserPresets.json
+logs/
