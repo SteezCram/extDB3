@@ -390,6 +390,34 @@ void Ext::connectDatabase(char *output, const std::string &database_conf, const 
 		logger->warn("extDB3: Already Connected to a Database");
 		std::strcpy(output, "[0,\"Already Connected to Database\"]");
 	} else {
+		auto listAvailableSections = [this]() -> std::string {
+			std::string available;
+			for (const auto &entry : ptree)
+			{
+				if (entry.first == "Main" || entry.first == "Log")
+				{
+					continue;
+				}
+				if (!available.empty())
+				{
+					available += ", ";
+				}
+				available += "[" + entry.first + "]";
+			}
+			return available.empty() ? "none" : available;
+		};
+
+		if (database_conf.empty() || !ptree.get_child_optional(database_conf))
+		{
+			std::string available = listAvailableSections();
+			std::strcpy(output, "[0,\"Database Config Error\"]");
+			#ifdef DEBUG_TESTING
+				console->error("extDB3: Config Error: Database section [{0}] not found in extdb3-conf.ini (available: {1})", database_conf, available);
+			#endif
+			logger->error("extDB3: Config Error: Database section [{0}] not found in extdb3-conf.ini (available: {1})", database_conf, available);
+			return;
+		}
+
 		try
 		{
 			std::string ip = ptree.get<std::string>(database_conf + ".IP");
@@ -404,8 +432,8 @@ void Ext::connectDatabase(char *output, const std::string &database_conf, const 
 			if (!mariadb_idle_cleanup_timer)
 			{
 				mariadb_idle_cleanup_timer.reset(new boost::asio::deadline_timer(io_service));
-				mariadb_idle_cleanup_timer->expires_at(mariadb_idle_cleanup_timer->expires_at() + boost::posix_time::seconds(600));
-				mariadb_idle_cleanup_timer->async_wait(boost::bind(&Ext::idleCleanup, this, _1));
+				mariadb_idle_cleanup_timer->expires_from_now(boost::posix_time::seconds(600));
+				mariadb_idle_cleanup_timer->async_wait([this](const boost::system::error_code& ec) { idleCleanup(ec); });
 			}
 			std::strcpy(output, "[1]");
 		}
@@ -414,18 +442,27 @@ void Ext::connectDatabase(char *output, const std::string &database_conf, const 
 			std::strcpy(output, "[0,\"Database Config Error\"]");
 			mariadb_databases.erase(database_id);
 			#ifdef DEBUG_TESTING
-				console->info("extDB3: Config Error: {0}: {1}", database_conf, e.what());
+				console->error("extDB3: Config Error: [{0}]: {1}", database_conf, e.what());
 			#endif
-			logger->info("extDB3: Config Error: {0}: {1}", database_conf, e.what());
+			logger->error("extDB3: Config Error: [{0}]: {1}", database_conf, e.what());
+		}
+		catch (boost::property_tree::ptree_bad_data &e)
+		{
+			std::strcpy(output, "[0,\"Database Config Error\"]");
+			mariadb_databases.erase(database_id);
+			#ifdef DEBUG_TESTING
+				console->error("extDB3: Config Error: [{0}]: Invalid value: {1}", database_conf, e.what());
+			#endif
+			logger->error("extDB3: Config Error: [{0}]: Invalid value: {1}", database_conf, e.what());
 		}
 		catch (MariaDBConnectorException &e)
 		{
 			std::strcpy(output, "[0,\"Database Connection Error\"]");
 			mariadb_databases.erase(database_id);
 			#ifdef DEBUG_TESTING
-				console->info("extDB3: MariaDBConnectorException: {0}: {1}", database_conf, e.what());
+				console->error("extDB3: MariaDBConnectorException: {0}: {1}", database_conf, e.what());
 			#endif
-			logger->info("extDB3: MariaDBConnectorException: {0}: {1}", database_conf, e.what());
+			logger->error("extDB3: MariaDBConnectorException: {0}: {1}", database_conf, e.what());
 		}
 	}
 }

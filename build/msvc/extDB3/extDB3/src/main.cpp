@@ -5,81 +5,124 @@
 
 #include "ext.h"
 
-#include <boost/filesystem.hpp>
+#include <cstring>
+#include <filesystem>
 
+#ifdef _MSC_VER
 #pragma warning(disable : 4996)
+#endif
 
 
-Ext *extension;
+Ext *extension = nullptr;
+
+namespace
+{
+	inline void copyExtensionOutput(char *output, int outputSize, const char *src)
+	{
+		if (!output || outputSize <= 0)
+		{
+			return;
+		}
+		if (!src)
+		{
+			output[0] = '\0';
+			return;
+		}
+		std::strncpy(output, src, static_cast<std::size_t>(outputSize - 1));
+		output[outputSize - 1] = '\0';
+	}
+}
 
 
 #ifdef __GNUC__
 	#include <dlfcn.h>
-	// Code for GNU C compiler
+
+	#define EXTDB3_EXPORT __attribute__((visibility("default")))
+
 	static void __attribute__((constructor))
 	extension_init(void)
 	{
-
-		Dl_info dl_info;
-		dladdr((void*)extension_init, &dl_info);
-		extension = new Ext(boost::filesystem::path (dl_info.dli_fname).string());
+		Dl_info dl_info = {};
+		std::string lib_path;
+		if (dladdr((void*)extension_init, &dl_info) && dl_info.dli_fname)
+		{
+			lib_path = std::filesystem::path(dl_info.dli_fname).string();
+		}
+		extension = new Ext(lib_path);
 	}
 
 	static void __attribute__((destructor))
 	extension_destroy(void)
 	{
-		extension->stop();
+		if (extension)
+		{
+			delete extension;
+			extension = nullptr;
+		}
 	}
 
 	extern "C"
 	{
-		void RVExtension(char *output, int outputSize, const char *function);
-		void RVExtensionVersion(char* output, int outputSize);
-		int RVExtensionArgs(char* output, int outputSize, const char* function, const char** argv, int argc);
-	};
+		EXTDB3_EXPORT void RVExtension(char *output, int outputSize, const char *function);
+		EXTDB3_EXPORT void RVExtensionVersion(char* output, int outputSize);
+		EXTDB3_EXPORT int RVExtensionArgs(char* output, int outputSize, const char* function, const char** argv, int argc);
+	}
 
-	void RVExtension(char *output, int outputSize, const char *function)
+	EXTDB3_EXPORT void RVExtension(char *output, int outputSize, const char *function)
 	{
+		if (!output || outputSize <= 0)
+		{
+			return;
+		}
+		if (!extension)
+		{
+			copyExtensionOutput(output, outputSize, "[0,\"extDB3 not initialized\"]");
+			return;
+		}
 		outputSize -= 1;
-		extension->callExtension(output, outputSize, function);
-	};
+		extension->callExtension(output, outputSize, function ? function : "");
+	}
 
-	int RVExtensionArgs(char* output, int outputSize, const char* function, const char** argv, int argc) {
-		std::strncpy(output, "not supported", outputSize - 1);
+	EXTDB3_EXPORT int RVExtensionArgs(char* output, int outputSize, const char* function, const char** argv, int argc)
+	{
+		(void)function;
+		(void)argv;
+		(void)argc;
+		copyExtensionOutput(output, outputSize, "not supported");
 		return 0;
 	}
 
-	void RVExtensionVersion(char* output, int outputSize) {
-		std::strncpy(output, "extDB3 v1033 Linux", outputSize - 1);
+	EXTDB3_EXPORT void RVExtensionVersion(char* output, int outputSize)
+	{
+		copyExtensionOutput(output, outputSize, "extDB3 v1033 Linux");
 	}
 
 
 #elif _MSC_VER
-	// Code for MSVC compiler
-	//#define WIN32_LEAN_AND_MEAN             // Exclude rarely-used stuff from Windows headers   // Now Defined VIA CMake Build System
-
 	#include <windows.h>
-	#include <shellapi.h>
 
 	EXTERN_C IMAGE_DOS_HEADER __ImageBase;
 
-	BOOL APIENTRY DllMain(HMODULE hModule, DWORD  ul_reason_for_call, LPVOID lpReserved)
+	BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved)
 	{
+		(void)hModule;
+		(void)lpReserved;
 		switch (ul_reason_for_call)
 		{
 			case DLL_PROCESS_ATTACH:
 				{
-					int nArgs;
-					LPWSTR *pszArgsW = CommandLineToArgvW(GetCommandLineW(), &nArgs);
-					std::unordered_map<std::string, std::string> options;
-
-					WCHAR path[MAX_PATH + 1];
-					GetModuleFileNameW((HINSTANCE)&__ImageBase, path, (MAX_PATH + 1));
-					extension = new Ext(boost::filesystem::path(path).string());
+					WCHAR path[MAX_PATH + 1] = { 0 };
+					GetModuleFileNameW((HINSTANCE)&__ImageBase, path, MAX_PATH);
+					extension = new Ext(std::filesystem::path(path).string());
 				}
 				break;
 			case DLL_PROCESS_DETACH:
-				extension->stop();
+				if (extension)
+				{
+					extension->stop();
+					delete extension;
+					extension = nullptr;
+				}
 				break;
 			case DLL_THREAD_ATTACH:
 			case DLL_THREAD_DETACH:
@@ -93,19 +136,34 @@ Ext *extension;
 		__declspec(dllexport) void __stdcall RVExtension(char *output, int outputSize, const char *function);
 		__declspec(dllexport) int __stdcall RVExtensionArgs(char* output, int outputSize, const char* function, const char** argv, int argc);
 		__declspec(dllexport) void __stdcall RVExtensionVersion(char* output, int outputSize);
-	};
+	}
 
-	void __stdcall RVExtension(char *output, int outputSize, const char *function) {
+	void __stdcall RVExtension(char *output, int outputSize, const char *function)
+	{
+		if (!output || outputSize <= 0)
+		{
+			return;
+		}
+		if (!extension)
+		{
+			copyExtensionOutput(output, outputSize, "[0,\"extDB3 not initialized\"]");
+			return;
+		}
 		outputSize -= 1;
-		extension->callExtension(output, outputSize, function);
-	};
+		extension->callExtension(output, outputSize, function ? function : "");
+	}
 
-	int RVExtensionArgs(char* output, int outputSize, const char* function, const char** argv, int argc) {
-		std::strncpy(output, "not supported", outputSize - 1);
+	int __stdcall RVExtensionArgs(char* output, int outputSize, const char* function, const char** argv, int argc)
+	{
+		(void)function;
+		(void)argv;
+		(void)argc;
+		copyExtensionOutput(output, outputSize, "not supported");
 		return 0;
 	}
 
-	void RVExtensionVersion(char* output, int outputSize) {
-		std::strncpy(output, "extDB3 v1033 Windows", outputSize - 1);
+	void __stdcall RVExtensionVersion(char* output, int outputSize)
+	{
+		copyExtensionOutput(output, outputSize, "extDB3 v1033 Windows");
 	}
 #endif
