@@ -33,7 +33,7 @@ bool SQL::init(AbstractExt *extension, const std::string &database_id, const std
 		{
 			check_dataType_string = 1;
 		}
-		if (boost::algorithm::iequals(token, std::string("TEXT2")))
+		else if (boost::algorithm::iequals(token, std::string("TEXT2")))
 		{
 			check_dataType_string = 2;
 		}

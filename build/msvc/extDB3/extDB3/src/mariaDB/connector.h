@@ -21,7 +21,7 @@ public:
 	unsigned long long getInsertId();
 	int ping();
 
-	MYSQL *mysql_ptr;
+	MYSQL *mysql_ptr = nullptr;
 
 private:
 	bool connected = false;
@@ -32,7 +32,7 @@ private:
 		std::string user;
 		std::string password;
 		std::string db;
-		unsigned int port;
+		unsigned int port = 3306;
 	};
 	login_data_struct login_data;
 

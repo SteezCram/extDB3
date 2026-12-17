@@ -7,11 +7,11 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <filesystem>
 #include <thread>
 
 #include <boost/algorithm/string.hpp>
 #include <boost/algorithm/string/erase.hpp>
-#include <boost/filesystem.hpp>
 #include <boost/optional/optional.hpp>
 #include <boost/property_tree/ini_parser.hpp>
 
@@ -46,13 +46,13 @@ bool SQL_CUSTOM::init(AbstractExt *extension, const std::string &database_id, co
 
 	try
 	{
-		boost::filesystem::path custom_ini_path(extension_ptr->ext_info.path);
+		std::filesystem::path custom_ini_path(extension_ptr->ext_info.path);
 		custom_ini_path /= "sql_custom";
-		boost::filesystem::create_directories(custom_ini_path); // Create Directory if Missing
+		std::filesystem::create_directories(custom_ini_path);
 		custom_ini_path /= options_str;
-		if (boost::filesystem::exists(custom_ini_path))
+		if (std::filesystem::exists(custom_ini_path))
 		{
-			if (boost::filesystem::is_regular_file(custom_ini_path))
+			if (std::filesystem::is_regular_file(custom_ini_path))
 			{
 				return loadConfig(custom_ini_path);
 			} else {
@@ -70,7 +70,7 @@ bool SQL_CUSTOM::init(AbstractExt *extension, const std::string &database_id, co
 			return false;
 		}
 	}
-	catch (boost::filesystem::filesystem_error &e)
+	catch (std::filesystem::filesystem_error &e)
 	{
 		#ifdef DEBUG_TESTING
 			extension_ptr->console->info("extDB3: SQL_CUSTOM: filesystem_error: {0}", e.what());
@@ -81,7 +81,7 @@ bool SQL_CUSTOM::init(AbstractExt *extension, const std::string &database_id, co
 }
 
 
-bool SQL_CUSTOM::loadConfig(boost::filesystem::path &config_path)
+bool SQL_CUSTOM::loadConfig(std::filesystem::path &config_path)
 {
 	bool status = true;
 	try

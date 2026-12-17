@@ -2,34 +2,43 @@
  * extDB3
  * © 2016 Declan Ireland <https://bitbucket.org/torndeco/extdb3>
  */
- 
- 
- #include "sqfparser.h"
+
+#include "sqfparser.h"
 
 
 inline bool sqf_extract_string(std::string &input_str, std::string::size_type &pos, char quotation, std::vector<std::string> &output_vec)
 {
 	pos++;
-	if (pos > input_str.size())
+	if (pos >= input_str.size())
 	{
 		return false;
 	}
 
+	bool closed = false;
 	std::string output_str;
-	for(;pos < input_str.size(); ++pos)
+	for (; pos < input_str.size(); ++pos)
 	{
 		if (input_str[pos] == quotation)
 		{
-			if ((input_str[pos+1]) == quotation)
+			if ((pos + 1 < input_str.size()) && (input_str[pos + 1] == quotation))
 			{
 				output_str += quotation;
 				pos++;
-			}	else {
+			}
+			else
+			{
+				closed = true;
 				break;
 			}
-		} else {
+		}
+		else
+		{
 			output_str += input_str[pos];
 		}
+	}
+	if (!closed)
+	{
+		return false;
 	}
 	output_vec.push_back(std::move(output_str));
 	return true;
@@ -39,24 +48,28 @@ inline bool sqf_extract_string(std::string &input_str, std::string::size_type &p
 inline bool sqf_skip_string(std::string &input_str, std::string::size_type &pos, char quotation)
 {
 	pos++;
-	if (pos > input_str.size())
+	if (pos >= input_str.size())
 	{
 		return false;
 	}
 
-	for(;pos < input_str.size(); ++pos)
+	bool closed = false;
+	for (; pos < input_str.size(); ++pos)
 	{
 		if (input_str[pos] == quotation)
 		{
-			if ((input_str[pos+1]) == quotation)
+			if ((pos + 1 < input_str.size()) && (input_str[pos + 1] == quotation))
 			{
 				pos++;
-			}	else {
+			}
+			else
+			{
+				closed = true;
 				break;
 			}
 		}
 	}
-	return true;
+	return closed;
 }
 
 
@@ -70,6 +83,7 @@ inline bool sqf_extract_number(std::string &input_str, std::string::size_type &p
 		switch (input_str[pos])
 		{
 			case 'e':
+			case 'E':
 			case '+':
 			case '-':
 			case '0':
@@ -95,13 +109,12 @@ inline bool sqf_extract_number(std::string &input_str, std::string::size_type &p
 		}
 	}
 
-	bool status = false;
-	if ((!loop) || ((pos == input_str.size()) - 1))
+	if ((!loop || pos == input_str.size()) && !temp_str.empty())
 	{
-		output_vec.push_back(temp_str);
-		status = true;
+		output_vec.push_back(std::move(temp_str));
+		return true;
 	}
-	return status;
+	return false;
 }
 
 
@@ -114,6 +127,7 @@ inline bool sqf_skip_number(std::string &input_str, std::string::size_type &pos)
 		switch (input_str[pos])
 		{
 			case 'e':
+			case 'E':
 			case '+':
 			case '-':
 			case '0':
@@ -138,12 +152,7 @@ inline bool sqf_skip_number(std::string &input_str, std::string::size_type &pos)
 		}
 	}
 
-	bool status = false;
-	if ((!loop) || ((pos == input_str.size()) - 1))
-	{
-		status = true;
-	}
-	return status;
+	return (!loop || pos == input_str.size());
 }
 
 
@@ -160,7 +169,9 @@ inline bool sqf_extract_special(std::string &input_str, std::string::size_type &
 		{
 			status = true;
 			break;
-		} else {
+		}
+		else
+		{
 			output_str += input_str[pos];
 		}
 	}
@@ -171,10 +182,7 @@ inline bool sqf_extract_special(std::string &input_str, std::string::size_type &
 		output_vec.push_back(std::move(output_str));
 		return true;
 	}
-	else
-	{
-		return false;
-	}
+	return false;
 }
 
 
@@ -197,6 +205,7 @@ inline bool sqf_skip_special(std::string &input_str, std::string::size_type &pos
 
 inline bool sqf_skip_array(std::string &input_str, std::string::size_type &pos)
 {
+	pos++;
 	bool loop = true;
 	bool status = true;
 
@@ -213,14 +222,14 @@ inline bool sqf_skip_array(std::string &input_str, std::string::size_type &pos)
 			case '\'':
 				status = sqf_skip_string(input_str, pos, '\'');
 				break;
-			case ',':  // Ignore
-			case ' ':  // Ignore
+			case ',':
+			case ' ':
 				break;
 			case ']':
 				loop = false;
 				break;
 			case '[':
-				sqf_skip_array(input_str, pos);
+				status = sqf_skip_array(input_str, pos);
 				break;
 			case '-':
 			case '0':
@@ -234,7 +243,7 @@ inline bool sqf_skip_array(std::string &input_str, std::string::size_type &pos)
 			case '8':
 			case '9':
 			case '.':
-				status =  sqf_skip_number(input_str, pos);
+				status = sqf_skip_number(input_str, pos);
 				break;
 			default:
 				status = false;
@@ -244,13 +253,7 @@ inline bool sqf_skip_array(std::string &input_str, std::string::size_type &pos)
 			break;
 		}
 	}
-	if ((status) && (!loop))
-	{
-		return true;
-	}
-	else {
-		return false;
-	}
+	return (status && !loop);
 }
 
 
@@ -264,53 +267,47 @@ inline bool sqf_extract_array(std::string &input_str, std::vector<std::string> &
 	{
 		switch (input_str[pos])
 		{
-		case '<':
-			status = sqf_extract_special(input_str, pos, output_vec);
-			break;
-		case '"':
-			status = sqf_extract_string(input_str, pos, '\"', output_vec);
-			break;
-		case '\'':
-			status = sqf_extract_string(input_str, pos, '\'', output_vec);
-			break;
-		case ',':  // Ignore
-		case ' ':  // Ignore
-			break;
-		case ']':
-			loop = false;
-			break;
-		case '[':
-			sqf_skip_array(input_str, pos);
-			break;
-		case '-':
-		case '0':
-		case '1':
-		case '2':
-		case '3':
-		case '4':
-		case '5':
-		case '6':
-		case '7':
-		case '8':
-		case '9':
-		case '.':
-			status = sqf_extract_number(input_str, pos, output_vec);
-			break;
-		default:
-			status = false;
+			case '<':
+				status = sqf_extract_special(input_str, pos, output_vec);
+				break;
+			case '"':
+				status = sqf_extract_string(input_str, pos, '\"', output_vec);
+				break;
+			case '\'':
+				status = sqf_extract_string(input_str, pos, '\'', output_vec);
+				break;
+			case ',':
+			case ' ':
+				break;
+			case ']':
+				loop = false;
+				break;
+			case '[':
+				status = sqf_skip_array(input_str, pos);
+				break;
+			case '-':
+			case '0':
+			case '1':
+			case '2':
+			case '3':
+			case '4':
+			case '5':
+			case '6':
+			case '7':
+			case '8':
+			case '9':
+			case '.':
+				status = sqf_extract_number(input_str, pos, output_vec);
+				break;
+			default:
+				status = false;
 		}
 		if ((!status) || (!loop))
 		{
 			break;
 		}
 	}
-	if ((status) && (!loop))
-	{
-		return true;
-	}
-	else {
-		return false;
-	}
+	return (status && !loop);
 }
 
 
@@ -319,7 +316,7 @@ namespace sqf
 	bool parser(std::string &input_str, std::vector<std::string> &output_vec)
 	{
 		bool status = false;
-		if (!(input_str.empty()))
+		if (input_str.size() >= 2)
 		{
 			if ((input_str.front() == '[') && (input_str.back() == ']'))
 			{

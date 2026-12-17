@@ -5,7 +5,6 @@
 
 #include "pool.h"
 
-#include <boost/bind.hpp>
 #include <mariadb/mysql.h>
 
 #include "connector.h"
@@ -67,29 +66,36 @@ void MariaDBPool::putBack(std::unique_ptr<mariadb_session_struct> mariadb_sessio
 void MariaDBPool::idleCleanup()
 {
 	auto tick = boost::posix_time::second_clock::local_time();
-	boost::posix_time::time_duration diff;
 	std::lock_guard<std::mutex> lock(mariadb_session_pool_mutex);
+
+	// Remove idle connections older than 10 minutes
+	for (auto session_itr = mariadb_session_pool.begin(); session_itr != mariadb_session_pool.end(); )
 	{
-		// Remove old connections (10 Minutes)
-		for(auto session_itr = mariadb_session_pool.end(); session_itr != mariadb_session_pool.begin(); --session_itr) {
-			diff = tick - (*session_itr)->last_used;
-			if (diff.total_seconds() > 600)
-			{
-				mariadb_session_pool.erase(mariadb_session_pool.begin(), session_itr);
-				break;
-			};
+		boost::posix_time::time_duration diff = tick - (*session_itr)->last_used;
+		if (diff.total_seconds() > 600)
+		{
+			session_itr = mariadb_session_pool.erase(session_itr);
 		}
-		// Ping any connections still alive, Reconnect & Wipe Statements if Required
-		for(auto session_itr = mariadb_session_pool.begin(); session_itr != mariadb_session_pool.end(); ++session_itr) {
-			auto original_thread_id = mysql_thread_id((*session_itr)->connector.mysql_ptr);
-			if (mysql_ping((*session_itr)->connector.mysql_ptr))
-			{
-				if ((original_thread_id) != mysql_thread_id((*session_itr)->connector.mysql_ptr))
-				{
-					(*session_itr)->statements.clear();
-					mysql_reset_connection((*session_itr)->connector.mysql_ptr);
-				};
-			};
+		else
+		{
+			++session_itr;
 		}
+	}
+
+	// Ping remaining connections, wipe cached statements on reconnect, drop dead connections
+	for (auto session_itr = mariadb_session_pool.begin(); session_itr != mariadb_session_pool.end(); )
+	{
+		unsigned long original_thread_id = mysql_thread_id((*session_itr)->connector.mysql_ptr);
+		if (mysql_ping((*session_itr)->connector.mysql_ptr) != 0)
+		{
+			session_itr = mariadb_session_pool.erase(session_itr);
+			continue;
+		}
+		if (original_thread_id != mysql_thread_id((*session_itr)->connector.mysql_ptr))
+		{
+			(*session_itr)->statements.clear();
+			mysql_reset_connection((*session_itr)->connector.mysql_ptr);
+		}
+		++session_itr;
 	}
 }

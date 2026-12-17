@@ -17,10 +17,12 @@ MariaDBConnector::MariaDBConnector()
 
 MariaDBConnector::~MariaDBConnector(void)
 {
-	if (connected)
+	if (mysql_ptr)
 	{
 		mysql_close(mysql_ptr);
+		mysql_ptr = nullptr;
 	}
+	connected = false;
 }
 
 
@@ -36,18 +38,28 @@ void MariaDBConnector::init(std::string &host, unsigned int &port, std::string &
 
 void MariaDBConnector::connect()
 {
-	if (connected)
+	if (mysql_ptr)
 	{
 		mysql_close(mysql_ptr);
+		mysql_ptr = nullptr;
 	}
-	mysql_ptr = mysql_init(mysql_ptr);
-	//mysql_optionsv(mysql_ptr, MYSQL_OPT_COMPRESS, NULL); // Compression
-	//mysql_optionsv(mysql_ptr, MYSQL_OPT_CONNECT_TIMEOUT, (const char *)5);
-	mysql_optionsv(mysql_ptr, MYSQL_OPT_RECONNECT, (void *)"1");
-	mysql_optionsv(mysql_ptr, MYSQL_SET_CHARSET_NAME, (void *)"utf8");
+	connected = false;
+
+	mysql_ptr = mysql_init(nullptr);
+	if (!mysql_ptr)
+	{
+		throw MariaDBConnectorException("mysql_init failed: out of memory");
+	}
+
+	my_bool reconnect = 1;
+	mysql_optionsv(mysql_ptr, MYSQL_OPT_RECONNECT, &reconnect);
+	mysql_optionsv(mysql_ptr, MYSQL_SET_CHARSET_NAME, (void *)"utf8mb4");
 	if (!(mysql_real_connect(mysql_ptr, login_data.host.c_str(), login_data.user.c_str(), login_data.password.c_str(), login_data.db.c_str(), login_data.port, 0, 0)))
 	{
-		throw MariaDBConnectorException(mysql_ptr);
+		MariaDBConnectorException err(mysql_ptr);
+		mysql_close(mysql_ptr);
+		mysql_ptr = nullptr;
+		throw err;
 	}
 	connected = true;
 }
@@ -66,9 +78,8 @@ int MariaDBConnector::ping()
 
 std::string MariaDBConnector::escapeString(std::string &input_str)
 {
-	char *output_c_str = new char[(input_str.size() * 2) + 1];
-	mysql_real_escape_string(mysql_ptr, output_c_str, input_str.c_str(), input_str.size());
-	std::string output_str(output_c_str);
-	delete[] output_c_str;
+	std::string output_str((input_str.size() * 2) + 1, '\0');
+	unsigned long len = mysql_real_escape_string(mysql_ptr, &output_str[0], input_str.c_str(), static_cast<unsigned long>(input_str.size()));
+	output_str.resize(len);
 	return output_str;
 }
