@@ -46,6 +46,7 @@ class SQL_CUSTOM: public AbstractProtocol
 		
 		bool init(AbstractExt *extension, const std::string &database_id, const std::string &options_str);
 		bool callProtocol(std::string input_str, std::string &result, const bool async_method, const unsigned int unique_id=1);
+		bool callProtocolArgs(const std::vector<std::string> &args, std::string &result, const bool async_method, const unsigned int unique_id=1) override;
 
 	private:
 		MariaDBPool *database_pool;
@@ -56,5 +57,6 @@ class SQL_CUSTOM: public AbstractProtocol
 		bool query(std::string &input_str, std::string &result, std::vector<std::vector<std::string>> &result_vec, std::vector<std::string> &tokens, MariaDBSession &session, std::string &insertID, std::unordered_map<std::string, call_struct>::iterator &calls_itr);
 		bool preparedStatementPrepare(std::string &input_str, std::string &result, std::vector<std::vector<std::string>> &result_vec, MariaDBSession &session, MariaDBStatement *session_statement_itr, std::string callname, std::unordered_map<std::string, call_struct>::iterator &calls_itr);
 		bool preparedStatementExecute(std::string &input_str, std::string &result, std::vector<std::vector<std::string>> &result_vec, MariaDBSession &session, MariaDBStatement *session_statement_itr, std::string callname, std::unordered_map<std::string, call_struct>::iterator &calls_itr, std::vector<std::string> &tokens, std::string &insertID);
+		bool executeCall(const std::string &callname, std::string &input_str, std::vector<std::string> &tokens, std::string &result, std::unordered_map<std::string, call_struct>::iterator &calls_itr);
 		bool loadConfig(std::filesystem::path &config_path);
 };

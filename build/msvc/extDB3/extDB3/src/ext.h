@@ -31,6 +31,7 @@ public:
 	void stop();
 	void idleCleanup(const boost::system::error_code& ec);
 	void callExtension(char *output, const int &output_size, const char *function);
+	int callExtensionArgs(char *output, const int &output_size, const char *function, const char **argv, int argc);
 	void registerCallback(ExtensionCallbackFn callback);
 	bool hasCallback() const;
 
@@ -84,9 +85,13 @@ private:
 	void getSinglePartResult_mutexlock(char *output, const int &output_size, const unsigned long &unique_id);
 	void getMultiPartResult_mutexlock(char *output, const int &output_size, const unsigned long &unique_id);
 	void syncCallProtocol(char *output, const int &output_size, std::string &input_str);
+	void syncCallProtocolArgs(char *output, const int &output_size, const std::string &protocol_name, const std::vector<std::string> &proto_args);
 	void onewayCallProtocol(std::string input_str);
+	void onewayCallProtocolArgs(const std::string &protocol_name, std::vector<std::string> proto_args);
 	void asyncCallProtocol(const int &output_size, const std::string &protocol_name, const std::string &data, const unsigned long unique_id);
+	void asyncCallProtocolArgs(int output_size, const std::string &protocol_name, std::vector<std::string> proto_args, unsigned long unique_id);
 	void asyncCallbackProtocol(int output_size, const std::string &protocol_name, const std::string &data, unsigned long unique_id, const std::string &callback_name);
+	void asyncCallbackProtocolArgs(int output_size, const std::string &protocol_name, std::vector<std::string> proto_args, unsigned long unique_id, const std::string &callback_name);
 	bool emitCallback(const std::string &function, const std::string &data);
 
 	const unsigned long saveResult_mutexlock(const resultData &result_data);

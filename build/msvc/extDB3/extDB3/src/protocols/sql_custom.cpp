@@ -688,57 +688,13 @@ bool SQL_CUSTOM::preparedStatementExecute(std::string &input_str, std::string &r
 	return true;
 }
 
-bool SQL_CUSTOM::callProtocol (std::string input_str, std::string &result, const bool async_method, const unsigned int unique_id)
+bool SQL_CUSTOM::executeCall(const std::string &callname, std::string &input_str, std::vector<std::string> &tokens, std::string &result, std::unordered_map<std::string, call_struct>::iterator &calls_itr)
 {
-	#ifdef DEBUG_TESTING
-		extension_ptr->console->info("extDB3: SQL_CUSTOM: Trace: UniqueID: {0} Input: {1}", unique_id, input_str);
-	#endif
-	#ifdef DEBUG_LOGGING
-		extension_ptr->logger->info("extDB3: SQL_CUSTOM: Trace: UniqueID: {0} Input: {1}", unique_id, input_str);
-	#endif
-
-	std::string callname;
-	//std::string tokens_str;
 	std::string insertID = "0";
-	const std::string::size_type found = input_str.find(":");
-	if (found != std::string::npos)
-	{
-		callname = input_str.substr(0, found);
-		//tokens_str = input_str.substr(found+1);
-	}	else {
-		callname = input_str;
-	}
-	std::unordered_map<std::string, SQL_CUSTOM::call_struct>::iterator calls_itr = calls.find(callname);
-	if (calls_itr == calls.end())
-	{
-		// NO CALLNAME FOUND IN PROTOCOL
-		result = "[0,\"Error No Custom Call Not Found\"]";
-		extension_ptr->logger->warn("extDB3: SQL_CUSTOM: Error No Custom Call Not Found: Input String {0}", input_str);
-		extension_ptr->logger->warn("extDB3: SQL_CUSTOM: Error No Custom Call Not Found: Callname {0}", callname);
-		#ifdef DEBUG_TESTING
-			extension_ptr->console->warn("extDB3: SQL_CUSTOM: Error No Custom Call Not Found: Input String {0}", input_str);
-			extension_ptr->console->warn("extDB3: SQL_CUSTOM: Error No Custom Call Not Found: Callname {0}", callname);
-		#endif
-		return true;
-	}
-
 	std::vector<std::vector<std::string>> result_vec;
 	try
 	{
 		MariaDBSession session(database_pool);
-
-		std::vector<std::string> tokens;
-		if (calls_itr->second.input_sqf_parser)
-		{
-			tokens.push_back(callname);
-			if (found != std::string::npos)
-			{
-				std::string tokens_str = input_str.substr(found+1);
-				sqf::parser(tokens_str, tokens);
-			}
-		} else {
-			boost::split(tokens, input_str, boost::is_any_of(":"));
-		}
 
 		if (tokens.empty() || ((tokens.size() - 1) != static_cast<std::size_t>(calls_itr->second.highest_input_value)))
 		{
@@ -763,7 +719,6 @@ bool SQL_CUSTOM::callProtocol (std::string input_str, std::string &result, const
 			}
 
 		} else {
-			// Prepared Statement
 			for (int i = 0; i <= calls_itr->second.num_of_retrys; ++i)
 			{
 				MariaDBStatement *session_statement_itr = nullptr;
@@ -788,9 +743,7 @@ bool SQL_CUSTOM::callProtocol (std::string input_str, std::string &result, const
 		{
 			#ifdef DEBUG_TESTING
 				extension_ptr->console->error("extDB3: SQL: Error Max Retrys Reached");
-				extension_ptr->console->error("extDB3: SQL: Error Max Retrys Reached");
 			#endif
-			extension_ptr->logger->error("extDB3: SQL: Error Max Retrys Reached");
 			extension_ptr->logger->error("extDB3: SQL: Error Max Retrys Reached");
 			return true;
 		}
@@ -837,7 +790,7 @@ bool SQL_CUSTOM::callProtocol (std::string input_str, std::string &result, const
 			extension_ptr->logger->info("extDB3: SQL_CUSTOM: Trace: Result: {0}", result);
 		#endif
 	}
-	catch (extDB3Exception &e) // Make new exception & renamed it
+	catch (extDB3Exception &e)
 	{
 		#ifdef DEBUG_TESTING
 			extension_ptr->console->error("extDB3: SQL: Error extDB3Exception: {0}", e.what());
@@ -858,4 +811,96 @@ bool SQL_CUSTOM::callProtocol (std::string input_str, std::string &result, const
 		result = "[0,\"Error MariaDBConnectorException Exception\"]";
 	}
 	return true;
+}
+
+
+bool SQL_CUSTOM::callProtocolArgs(const std::vector<std::string> &args, std::string &result, const bool async_method, const unsigned int unique_id)
+{
+	if (args.empty())
+	{
+		result = "[0,\"Error Invalid Format\"]";
+		return true;
+	}
+	if (args.size() == 1)
+	{
+		return callProtocol(args[0], result, async_method, unique_id);
+	}
+
+	const std::string &callname = args[0];
+	std::string input_str = callname;
+	for (std::size_t i = 1; i < args.size(); ++i)
+	{
+		input_str += ":" + args[i];
+	}
+
+	#ifdef DEBUG_TESTING
+		extension_ptr->console->info("extDB3: SQL_CUSTOM: Trace: UniqueID: {0} Input: {1}", unique_id, input_str);
+	#endif
+	#ifdef DEBUG_LOGGING
+		extension_ptr->logger->info("extDB3: SQL_CUSTOM: Trace: UniqueID: {0} Input: {1}", unique_id, input_str);
+	#endif
+
+	auto calls_itr = calls.find(callname);
+	if (calls_itr == calls.end())
+	{
+		result = "[0,\"Error No Custom Call Not Found\"]";
+		extension_ptr->logger->warn("extDB3: SQL_CUSTOM: Error No Custom Call Not Found: Input String {0}", input_str);
+		extension_ptr->logger->warn("extDB3: SQL_CUSTOM: Error No Custom Call Not Found: Callname {0}", callname);
+		#ifdef DEBUG_TESTING
+			extension_ptr->console->warn("extDB3: SQL_CUSTOM: Error No Custom Call Not Found: Input String {0}", input_str);
+			extension_ptr->console->warn("extDB3: SQL_CUSTOM: Error No Custom Call Not Found: Callname {0}", callname);
+		#endif
+		return true;
+	}
+
+	std::vector<std::string> tokens(args.begin(), args.end());
+	return executeCall(callname, input_str, tokens, result, calls_itr);
+}
+
+
+bool SQL_CUSTOM::callProtocol (std::string input_str, std::string &result, const bool async_method, const unsigned int unique_id)
+{
+	(void)async_method;
+	#ifdef DEBUG_TESTING
+		extension_ptr->console->info("extDB3: SQL_CUSTOM: Trace: UniqueID: {0} Input: {1}", unique_id, input_str);
+	#endif
+	#ifdef DEBUG_LOGGING
+		extension_ptr->logger->info("extDB3: SQL_CUSTOM: Trace: UniqueID: {0} Input: {1}", unique_id, input_str);
+	#endif
+
+	std::string callname;
+	const std::string::size_type found = input_str.find(":");
+	if (found != std::string::npos)
+	{
+		callname = input_str.substr(0, found);
+	}	else {
+		callname = input_str;
+	}
+	std::unordered_map<std::string, SQL_CUSTOM::call_struct>::iterator calls_itr = calls.find(callname);
+	if (calls_itr == calls.end())
+	{
+		result = "[0,\"Error No Custom Call Not Found\"]";
+		extension_ptr->logger->warn("extDB3: SQL_CUSTOM: Error No Custom Call Not Found: Input String {0}", input_str);
+		extension_ptr->logger->warn("extDB3: SQL_CUSTOM: Error No Custom Call Not Found: Callname {0}", callname);
+		#ifdef DEBUG_TESTING
+			extension_ptr->console->warn("extDB3: SQL_CUSTOM: Error No Custom Call Not Found: Input String {0}", input_str);
+			extension_ptr->console->warn("extDB3: SQL_CUSTOM: Error No Custom Call Not Found: Callname {0}", callname);
+		#endif
+		return true;
+	}
+
+	std::vector<std::string> tokens;
+	if (calls_itr->second.input_sqf_parser)
+	{
+		tokens.push_back(callname);
+		if (found != std::string::npos)
+		{
+			std::string tokens_str = input_str.substr(found+1);
+			sqf::parser(tokens_str, tokens);
+		}
+	} else {
+		boost::split(tokens, input_str, boost::is_any_of(":"));
+	}
+
+	return executeCall(callname, input_str, tokens, result, calls_itr);
 }

@@ -102,11 +102,17 @@ namespace
 
 	EXTDB3_EXPORT int RVExtensionArgs(char* output, int outputSize, const char* function, const char** argv, int argc)
 	{
-		(void)function;
-		(void)argv;
-		(void)argc;
-		copyExtensionOutput(output, outputSize, "not supported");
-		return 0;
+		if (!output || outputSize <= 0)
+		{
+			return 1;
+		}
+		if (!extension)
+		{
+			copyExtensionOutput(output, outputSize, "[0,\"extDB3 not initialized\"]");
+			return 1;
+		}
+		outputSize -= 1;
+		return extension->callExtensionArgs(output, outputSize, function ? function : "", argv, argc);
 	}
 
 	EXTDB3_EXPORT void RVExtensionVersion(char* output, int outputSize)
@@ -188,11 +194,17 @@ namespace
 
 	int __stdcall RVExtensionArgs(char* output, int outputSize, const char* function, const char** argv, int argc)
 	{
-		(void)function;
-		(void)argv;
-		(void)argc;
-		copyExtensionOutput(output, outputSize, "not supported");
-		return 0;
+		if (!output || outputSize <= 0)
+		{
+			return 1;
+		}
+		if (!extension)
+		{
+			copyExtensionOutput(output, outputSize, "[0,\"extDB3 not initialized\"]");
+			return 1;
+		}
+		outputSize -= 1;
+		return extension->callExtensionArgs(output, outputSize, function ? function : "", argv, argc);
 	}
 
 	void __stdcall RVExtensionVersion(char* output, int outputSize)

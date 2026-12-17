@@ -75,6 +75,47 @@ namespace
 		#endif
 		return tm_val;
 	}
+
+	inline std::string unquoteArmaArg(const char *raw)
+	{
+		if (!raw)
+		{
+			return std::string();
+		}
+		std::string s(raw);
+		if (s.size() >= 2 && s.front() == '"' && s.back() == '"')
+		{
+			std::string unquoted;
+			unquoted.reserve(s.size() - 2);
+			for (std::size_t i = 1; i + 1 < s.size(); ++i)
+			{
+				if (s[i] == '"' && (i + 2 < s.size()) && s[i + 1] == '"')
+				{
+					unquoted.push_back('"');
+					++i;
+				}
+				else
+				{
+					unquoted.push_back(s[i]);
+				}
+			}
+			return unquoted;
+		}
+		return s;
+	}
+
+	inline int outputToReturnCode(const char *output)
+	{
+		if (!output)
+		{
+			return 1;
+		}
+		if (std::strncmp(output, "[0,", 3) == 0 || std::strcmp(output, "[0]") == 0)
+		{
+			return 1;
+		}
+		return 0;
+	}
 }
 
 Ext::Ext(std::string shared_library_path)
@@ -871,6 +912,135 @@ void Ext::asyncCallbackProtocol(int output_size, const std::string &protocol_nam
 }
 
 
+void Ext::syncCallProtocolArgs(char *output, const int &output_size, const std::string &protocol_name, const std::vector<std::string> &proto_args)
+{
+	AbstractProtocol *protocol_ptr = nullptr;
+	{
+		std::lock_guard<std::mutex> lock(mutex_vec_protocols);
+		auto const_itr = std::find_if(vec_protocols.begin(), vec_protocols.end(), [&](const protocol_struct& elem) { return protocol_name == elem.name; });
+		if (const_itr != vec_protocols.end())
+		{
+			protocol_ptr = const_itr->protocol.get();
+		}
+	}
+
+	if (!protocol_ptr)
+	{
+		safeCopyOutput(output, output_size, "[0,\"Error Unknown Protocol\"]");
+		return;
+	}
+
+	resultData result_data;
+	if (output_size > 0)
+	{
+		result_data.message.reserve(static_cast<std::size_t>(output_size));
+	}
+
+	protocol_ptr->callProtocolArgs(proto_args, result_data.message, false);
+	if (output_size > 0 && result_data.message.length() <= static_cast<std::size_t>(output_size))
+	{
+		safeCopyOutput(output, output_size, result_data.message);
+	}
+	else
+	{
+		const unsigned long unique_id = saveResult_mutexlock(result_data);
+		safeCopyOutput(output, output_size, "[2,\"" + std::to_string(unique_id) + "\"]");
+	}
+}
+
+
+void Ext::onewayCallProtocolArgs(const std::string &protocol_name, std::vector<std::string> proto_args)
+{
+	AbstractProtocol *protocol_ptr = nullptr;
+	{
+		std::lock_guard<std::mutex> lock(mutex_vec_protocols);
+		auto const_itr = std::find_if(vec_protocols.begin(), vec_protocols.end(), [&](const protocol_struct& elem) { return protocol_name == elem.name; });
+		if (const_itr != vec_protocols.end())
+		{
+			protocol_ptr = const_itr->protocol.get();
+		}
+	}
+	if (protocol_ptr)
+	{
+		resultData result_data;
+		protocol_ptr->callProtocolArgs(proto_args, result_data.message, true);
+	}
+}
+
+
+void Ext::asyncCallProtocolArgs(int output_size, const std::string &protocol_name, std::vector<std::string> proto_args, unsigned long unique_id)
+{
+	resultData result_data;
+	if (output_size > 0)
+	{
+		result_data.message.reserve(static_cast<std::size_t>(output_size));
+	}
+
+	AbstractProtocol *protocol_ptr = nullptr;
+	{
+		std::lock_guard<std::mutex> lock(mutex_vec_protocols);
+		auto const_itr = std::find_if(vec_protocols.begin(), vec_protocols.end(), [&](const protocol_struct& elem) { return protocol_name == elem.name; });
+		if (const_itr != vec_protocols.end())
+		{
+			protocol_ptr = const_itr->protocol.get();
+		}
+	}
+
+	if (!protocol_ptr)
+	{
+		result_data.message = "[0,\"Error Unknown Protocol\"]";
+		saveResult_mutexlock(unique_id, result_data);
+		return;
+	}
+
+	if (protocol_ptr->callProtocolArgs(proto_args, result_data.message, true, unique_id))
+	{
+		saveResult_mutexlock(unique_id, result_data);
+	}
+}
+
+
+void Ext::asyncCallbackProtocolArgs(int output_size, const std::string &protocol_name, std::vector<std::string> proto_args, unsigned long unique_id, const std::string &callback_name)
+{
+	resultData result_data;
+	if (output_size > 0)
+	{
+		result_data.message.reserve(static_cast<std::size_t>(output_size));
+	}
+
+	AbstractProtocol *protocol_ptr = nullptr;
+	{
+		std::lock_guard<std::mutex> lock(mutex_vec_protocols);
+		auto const_itr = std::find_if(vec_protocols.begin(), vec_protocols.end(), [&](const protocol_struct& elem) { return protocol_name == elem.name; });
+		if (const_itr != vec_protocols.end())
+		{
+			protocol_ptr = const_itr->protocol.get();
+		}
+	}
+
+	if (!protocol_ptr)
+	{
+		emitCallback(callback_name, "[" + std::to_string(unique_id) + ",[0,\"Error Unknown Protocol\"]]");
+		return;
+	}
+
+	if (!protocol_ptr->callProtocolArgs(proto_args, result_data.message, true, unique_id))
+	{
+		return;
+	}
+
+	const std::size_t max_cb_bytes = (output_size > 0) ? static_cast<std::size_t>(output_size) : 10000;
+	std::string envelope = "[" + std::to_string(unique_id) + "," + result_data.message + "]";
+	if (envelope.size() <= max_cb_bytes && emitCallback(callback_name, envelope))
+	{
+		return;
+	}
+
+	saveResult_mutexlock(unique_id, result_data);
+	emitCallback(callback_name, "[" + std::to_string(unique_id) + ",[5]]");
+}
+
+
 void Ext::getUPTime(std::string &token, std::string &result)
 {
 	uptime_current = std::chrono::steady_clock::now();
@@ -1639,5 +1809,378 @@ void Ext::callExtension(char *output, const int &output_size, const char *functi
 		{
 			logger->error("extDB3: Unknown Unhandled Exception");
 		}
+	}
+}
+
+
+int Ext::callExtensionArgs(char *output, const int &output_size, const char *function, const char **argv, int argc)
+{
+	try
+	{
+		std::string func(function ? function : "");
+		if (argc < 0)
+		{
+			argc = 0;
+		}
+
+		// Legacy string command passthrough when called with empty args array
+		if (argc == 0 && func.find(':') != std::string::npos)
+		{
+			callExtension(output, output_size, func.c_str());
+			return outputToReturnCode(output);
+		}
+
+		std::vector<std::string> args;
+		args.reserve(static_cast<std::size_t>(argc));
+		for (int i = 0; i < argc; ++i)
+		{
+			args.push_back(unquoteArmaArg(argv ? argv[i] : nullptr));
+		}
+
+		std::string cmd = boost::algorithm::to_upper_copy(func);
+
+		auto protocolExists = [this](const std::string &protocol_name) -> bool {
+			std::lock_guard<std::mutex> lock(mutex_vec_protocols);
+			return std::find_if(vec_protocols.begin(), vec_protocols.end(), [&](const protocol_struct& elem) { return protocol_name == elem.name; }) != vec_protocols.end();
+		};
+
+		// Utility commands available both locked and unlocked
+		if (cmd == "VERSION")
+		{
+			safeCopyOutput(output, output_size, EXTDB_VERSION);
+			return 0;
+		}
+		if (cmd == "BEGUID" || cmd == "GUID")
+		{
+			if (args.size() != 1)
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Invalid Format\"]");
+				return 1;
+			}
+			std::string result;
+			getBeGuid(args[0], result);
+			safeCopyOutput(output, output_size, result);
+			return outputToReturnCode(output);
+		}
+		if (cmd == "LOCAL_TIME")
+		{
+			std::string result;
+			if (args.empty())
+			{
+				getLocalTime(result);
+			}
+			else
+			{
+				std::string offset = args[0];
+				getLocalTime(offset, result);
+			}
+			safeCopyOutput(output, output_size, result);
+			return outputToReturnCode(output);
+		}
+		if (cmd == "UTC_TIME")
+		{
+			std::string result;
+			if (args.empty())
+			{
+				getUTCTime(result);
+			}
+			else
+			{
+				std::string offset = args[0];
+				getUTCTime(offset, result);
+			}
+			safeCopyOutput(output, output_size, result);
+			return outputToReturnCode(output);
+		}
+		if (cmd == "UPTIME" || cmd == "UPTIME2")
+		{
+			if (args.size() != 1)
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Invalid Format\"]");
+				return 1;
+			}
+			std::string unit = boost::algorithm::to_upper_copy(args[0]);
+			std::string result;
+			if (cmd == "UPTIME")
+			{
+				getUPTime(unit, result);
+			}
+			else
+			{
+				getUPTime2(unit, result);
+			}
+			safeCopyOutput(output, output_size, result);
+			return outputToReturnCode(output);
+		}
+		if (cmd == "DATEADD")
+		{
+			if (args.size() != 2)
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Invalid Format\"]");
+				return 1;
+			}
+			std::string t1 = args[0];
+			std::string t2 = args[1];
+			std::string result;
+			getDateAdd(t1, t2, result);
+			safeCopyOutput(output, output_size, result);
+			return outputToReturnCode(output);
+		}
+		if (cmd == "LOCK_STATUS")
+		{
+			safeCopyOutput(output, output_size, ext_info.extDB_lock ? "[1]" : "[0]");
+			return 0;
+		}
+		if (cmd == "CALLBACK_STATUS")
+		{
+			safeCopyOutput(output, output_size, hasCallback() ? "[1]" : "[0]");
+			return 0;
+		}
+		if (cmd == "OUTPUTSIZE")
+		{
+			safeCopyOutput(output, output_size, std::to_string(output_size));
+			return 0;
+		}
+		if (cmd == "UNLOCK")
+		{
+			if (!ext_info.extDB_lock)
+			{
+				safeCopyOutput(output, output_size, "[1]");
+				return 0;
+			}
+			if (args.size() == 1 && !ext_info.extDB_lockCode.empty() && args[0] == ext_info.extDB_lockCode)
+			{
+				ext_info.extDB_lockCode.clear();
+				ext_info.extDB_lock = false;
+				logger->info("extDB3: UnLocked");
+				safeCopyOutput(output, output_size, "[1]");
+				return 0;
+			}
+			safeCopyOutput(output, output_size, "[0]");
+			return 1;
+		}
+
+		// Protocol execution commands
+		if (cmd == "SYNC" || cmd == "0")
+		{
+			if (args.size() < 2)
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Invalid Format\"]");
+				return 1;
+			}
+			std::vector<std::string> proto_args(args.begin() + 1, args.end());
+			syncCallProtocolArgs(output, output_size, args[0], proto_args);
+			return outputToReturnCode(output);
+		}
+		if (cmd == "ASYNC" || cmd == "1")
+		{
+			if (args.size() < 2)
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Invalid Format\"]");
+				return 1;
+			}
+			if (!protocolExists(args[0]))
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Unknown Protocol\"]");
+				return 1;
+			}
+			std::string proto_name = args[0];
+			std::vector<std::string> proto_args(args.begin() + 1, args.end());
+			io_service.post([this, proto_name = std::move(proto_name), proto_args = std::move(proto_args)]() mutable {
+				onewayCallProtocolArgs(proto_name, std::move(proto_args));
+			});
+			safeCopyOutput(output, output_size, "[1]");
+			return 0;
+		}
+		if (cmd == "ASYNC_SAVE" || cmd == "2")
+		{
+			if (args.size() < 2)
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Invalid Format\"]");
+				return 1;
+			}
+			if (!protocolExists(args[0]))
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Unknown Protocol\"]");
+				return 1;
+			}
+			unsigned long unique_id;
+			{
+				std::lock_guard<std::mutex> lock(mutex_results);
+				unique_id = unique_id_counter++;
+				stored_results[unique_id].wait = true;
+			}
+			std::string proto_name = args[0];
+			std::vector<std::string> proto_args(args.begin() + 1, args.end());
+			io_service.post([this, output_size, proto_name = std::move(proto_name), proto_args = std::move(proto_args), unique_id]() mutable {
+				asyncCallProtocolArgs(output_size, proto_name, std::move(proto_args), unique_id);
+			});
+			safeCopyOutput(output, output_size, "[2,\"" + std::to_string(unique_id) + "\"]");
+			return 0;
+		}
+		if (cmd == "ASYNC_CALLBACK" || cmd == "CALLBACK" || cmd == "3" || cmd == "ASYNC_CALLBACK_TAG" || cmd == "CALLBACK_TAG")
+		{
+			if (!hasCallback())
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Callback Not Registered\"]");
+				logger->warn("extDB3: Async callback requested via RVExtensionArgs but no callback was registered");
+				return 1;
+			}
+			const bool has_custom_tag = (cmd == "ASYNC_CALLBACK_TAG" || cmd == "CALLBACK_TAG");
+			const std::size_t min_args = has_custom_tag ? 3 : 2;
+			if (args.size() < min_args)
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Invalid Format\"]");
+				return 1;
+			}
+			std::string cb_tag = has_custom_tag ? args[0] : "extDB3_async";
+			std::string proto_name = has_custom_tag ? args[1] : args[0];
+			if (!protocolExists(proto_name))
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Unknown Protocol\"]");
+				return 1;
+			}
+			unsigned long unique_id;
+			{
+				std::lock_guard<std::mutex> lock(mutex_results);
+				unique_id = unique_id_counter++;
+			}
+			std::vector<std::string> proto_args(args.begin() + (has_custom_tag ? 2 : 1), args.end());
+			io_service.post([this, output_size, proto_name = std::move(proto_name), proto_args = std::move(proto_args), unique_id, cb_tag = std::move(cb_tag)]() mutable {
+				asyncCallbackProtocolArgs(output_size, proto_name, std::move(proto_args), unique_id, cb_tag);
+			});
+			safeCopyOutput(output, output_size, "[2,\"" + std::to_string(unique_id) + "\"]");
+			return 0;
+		}
+		if (cmd == "GET" || cmd == "4")
+		{
+			if (args.size() != 1)
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Invalid Format\"]");
+				return 1;
+			}
+			const unsigned long unique_id = std::strtoul(args[0].c_str(), NULL, 10);
+			getSinglePartResult_mutexlock(output, output_size, unique_id);
+			return 0;
+		}
+		if (cmd == "GET_MULTI" || cmd == "5")
+		{
+			if (args.size() != 1)
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Invalid Format\"]");
+				return 1;
+			}
+			const unsigned long unique_id = std::strtoul(args[0].c_str(), NULL, 10);
+			getMultiPartResult_mutexlock(output, output_size, unique_id);
+			return 0;
+		}
+
+		// Setup commands (require unlocked state)
+		if (ext_info.extDB_lock)
+		{
+			safeCopyOutput(output, output_size, "[0,\"Error extDB3 Locked\"]");
+			return 1;
+		}
+		if (cmd == "LOCK")
+		{
+			ext_info.extDB_lock = true;
+			if (!args.empty())
+			{
+				ext_info.extDB_lockCode = args[0];
+			}
+			logger->info("extDB3: Locked");
+			safeCopyOutput(output, output_size, "[1]");
+			return 0;
+		}
+		if (cmd == "RESET")
+		{
+			if (ext_info.allow_reset)
+			{
+				reset();
+				safeCopyOutput(output, output_size, "[1]");
+				return 0;
+			}
+			safeCopyOutput(output, output_size, "[0]");
+			return 1;
+		}
+		if (cmd == "ADD_DATABASE")
+		{
+			if (args.size() == 1)
+			{
+				connectDatabase(output, output_size, args[0], args[0]);
+			}
+			else if (args.size() == 2)
+			{
+				connectDatabase(output, output_size, args[0], args[1]);
+			}
+			else
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Invalid Format\"]");
+				return 1;
+			}
+			return outputToReturnCode(output);
+		}
+		if (cmd == "ADD_PROTOCOL")
+		{
+			if (args.size() == 2)
+			{
+				addProtocol(output, output_size, "", args[0], args[1], "");
+			}
+			else if (args.size() == 3)
+			{
+				addProtocol(output, output_size, "", args[0], args[1], args[2]);
+			}
+			else
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Invalid Format\"]");
+				return 1;
+			}
+			return outputToReturnCode(output);
+		}
+		if (cmd == "ADD_DATABASE_PROTOCOL")
+		{
+			if (args.size() == 3)
+			{
+				addProtocol(output, output_size, args[0], args[1], args[2], "");
+			}
+			else if (args.size() == 4)
+			{
+				addProtocol(output, output_size, args[0], args[1], args[2], args[3]);
+			}
+			else
+			{
+				safeCopyOutput(output, output_size, "[0,\"Error Invalid Format\"]");
+				return 1;
+			}
+			return outputToReturnCode(output);
+		}
+
+		safeCopyOutput(output, output_size, "[0,\"Error Invalid Format\"]");
+		logger->error("extDB3: RVExtensionArgs Unknown Command: {0}", func);
+		return 1;
+	}
+	catch (spdlog::spdlog_ex& e)
+	{
+		safeCopyOutput(output, output_size, "[0,\"Error LOGGER\"]");
+		std::cout << "SPDLOG ERROR: " << e.what() << std::endl;
+		return 1;
+	}
+	catch (const std::exception& e)
+	{
+		safeCopyOutput(output, output_size, "[0,\"Error Internal Exception\"]");
+		if (logger)
+		{
+			logger->error("extDB3: Unhandled RVExtensionArgs Exception: {0}", e.what());
+		}
+		return 1;
+	}
+	catch (...)
+	{
+		safeCopyOutput(output, output_size, "[0,\"Error Internal Exception\"]");
+		if (logger)
+		{
+			logger->error("extDB3: Unknown Unhandled RVExtensionArgs Exception");
+		}
+		return 1;
 	}
 }
