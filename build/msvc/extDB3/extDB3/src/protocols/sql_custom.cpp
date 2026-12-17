@@ -6,6 +6,7 @@
 #include "sql_custom.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <thread>
 
 #include <boost/algorithm/string.hpp>
@@ -427,14 +428,15 @@ bool SQL_CUSTOM::query(std::string &input_str, std::string &result, std::vector<
 				std::string beguid_str;
 				try
 				{
-					int64_t steamID = std::stoll(tmp_str, nullptr);
+					uint64_t steamID = std::stoull(tmp_str, nullptr);
 					std::stringstream bestring;
-					int8_t i = 0, parts[8] = { 0 };
-					do parts[i++] = steamID & 0xFF;
-					while (steamID >>= 8);
+					int idx = 0;
+					uint8_t parts[8] = { 0 };
+					do parts[idx++] = static_cast<uint8_t>(steamID & 0xFF);
+					while ((steamID >>= 8) && idx < 8);
 					bestring << "BE";
-					for (int i = 0; i < sizeof(parts); i++) {
-						bestring << char(parts[i]);
+					for (std::size_t j = 0; j < sizeof(parts); j++) {
+						bestring << static_cast<char>(parts[j]);
 					}
 					beguid_str = md5(bestring.str());
 				}
@@ -483,8 +485,9 @@ bool SQL_CUSTOM::query(std::string &input_str, std::string &result, std::vector<
 			}
 			if (sql.input_options[i].mysql_escape)
 			{
-				std::string tmp_escaped_str(" ", (tmp_str.length() * 2) + 1);
-				mysql_real_escape_string(session.data->connector.mysql_ptr, &tmp_escaped_str[0], tmp_str.c_str(), tmp_str.length());
+				std::string tmp_escaped_str((tmp_str.length() * 2) + 1, '\0');
+				unsigned long escaped_len = mysql_real_escape_string(session.data->connector.mysql_ptr, &tmp_escaped_str[0], tmp_str.c_str(), static_cast<unsigned long>(tmp_str.length()));
+				tmp_escaped_str.resize(escaped_len);
 				tmp_str = std::move(tmp_escaped_str);
 			}
 			boost::replace_all(sql_str, ("$CUSTOM_" + std::to_string(i + 1) + "$"), tmp_str.c_str());  //TODO Improve this
@@ -592,7 +595,7 @@ bool SQL_CUSTOM::preparedStatementExecute(std::string &input_str, std::string &r
 						case 2: // Log + Error
 							extension_ptr->logger->warn("extDB3: SQL_CUSTOM: Error Bad Char Detected: Input: {0} Token: {1}", input_str, processed_inputs[i].buffer);
 							result = "[0,\"Error Strip Char Found\"]";
-							return true;
+							return false;
 						case 1: // Log
 							extension_ptr->logger->warn("extDB3: SQL_CUSTOM: Error Bad Char Detected: Input: {0} Token: {1}", input_str, processed_inputs[i].buffer);
 					}
@@ -605,14 +608,15 @@ bool SQL_CUSTOM::preparedStatementExecute(std::string &input_str, std::string &r
 				std::string beguid_str;
 				try
 				{
-					int64_t steamID = std::stoll(processed_inputs[i].buffer, nullptr);
+					uint64_t steamID = std::stoull(processed_inputs[i].buffer, nullptr);
 					std::stringstream bestring;
-					int8_t i = 0, parts[8] = { 0 };
-					do parts[i++] = steamID & 0xFF;
-					while (steamID >>= 8);
+					int idx = 0;
+					uint8_t parts[8] = { 0 };
+					do parts[idx++] = static_cast<uint8_t>(steamID & 0xFF);
+					while ((steamID >>= 8) && idx < 8);
 					bestring << "BE";
-					for (int i = 0; i < sizeof(parts); i++) {
-						bestring << char(parts[i]);
+					for (std::size_t j = 0; j < sizeof(parts); j++) {
+						bestring << static_cast<char>(parts[j]);
 					}
 					beguid_str = std::move(md5(bestring.str()));
 				}
@@ -640,35 +644,38 @@ bool SQL_CUSTOM::preparedStatementExecute(std::string &input_str, std::string &r
 					processed_inputs[i].type = MYSQL_TYPE_NULL;
 				}
 			}
-			if (calls_itr->second.sql[sql_index].input_options[i].string_remove_escape_quotes)
+			if (processed_inputs[i].type != MYSQL_TYPE_NULL)
 			{
-					boost::replace_all(processed_inputs[i].buffer, "\"\"", "\"");
-					processed_inputs[i].length = processed_inputs[i].buffer.size();
-			}
-			if (calls_itr->second.sql[sql_index].input_options[i].string_add_escape_quotes)
-			{
-					boost::replace_all(processed_inputs[i].buffer, "\"", "\"\"");
-					processed_inputs[i].length = processed_inputs[i].buffer.size();
-			}
-			if (calls_itr->second.sql[sql_index].input_options[i].string_remove_quotes)
-			{
-					boost::replace_all(processed_inputs[i].buffer, "\"", "");
-					boost::replace_all(processed_inputs[i].buffer, "\'", "");
-					processed_inputs[i].length = processed_inputs[i].buffer.size();
-			}
-			if (calls_itr->second.sql[sql_index].input_options[i].stringify)
-			{
-					processed_inputs[i].buffer = "\"" + processed_inputs[i].buffer + "\"";
-					processed_inputs[i].length = processed_inputs[i].buffer.size();
-			}
-			if (calls_itr->second.sql[sql_index].input_options[i].stringify2)
-			{
-					processed_inputs[i].buffer = "'" + processed_inputs[i].buffer + "'";
-					processed_inputs[i].length = processed_inputs[i].buffer.size();
-			}
-			if (calls_itr->second.sql[sql_index].input_options[i].timeConvert)
-			{
-				processed_inputs[i].type = MYSQL_TYPE_DATETIME;
+				if (calls_itr->second.sql[sql_index].input_options[i].string_remove_escape_quotes)
+				{
+						boost::replace_all(processed_inputs[i].buffer, "\"\"", "\"");
+						processed_inputs[i].length = processed_inputs[i].buffer.size();
+				}
+				if (calls_itr->second.sql[sql_index].input_options[i].string_add_escape_quotes)
+				{
+						boost::replace_all(processed_inputs[i].buffer, "\"", "\"\"");
+						processed_inputs[i].length = processed_inputs[i].buffer.size();
+				}
+				if (calls_itr->second.sql[sql_index].input_options[i].string_remove_quotes)
+				{
+						boost::replace_all(processed_inputs[i].buffer, "\"", "");
+						boost::replace_all(processed_inputs[i].buffer, "\'", "");
+						processed_inputs[i].length = processed_inputs[i].buffer.size();
+				}
+				if (calls_itr->second.sql[sql_index].input_options[i].stringify)
+				{
+						processed_inputs[i].buffer = "\"" + processed_inputs[i].buffer + "\"";
+						processed_inputs[i].length = processed_inputs[i].buffer.size();
+				}
+				if (calls_itr->second.sql[sql_index].input_options[i].stringify2)
+				{
+						processed_inputs[i].buffer = "'" + processed_inputs[i].buffer + "'";
+						processed_inputs[i].length = processed_inputs[i].buffer.size();
+				}
+				if (calls_itr->second.sql[sql_index].input_options[i].timeConvert)
+				{
+					processed_inputs[i].type = MYSQL_TYPE_DATETIME;
+				}
 			}
 		}
 		try
@@ -759,9 +766,9 @@ bool SQL_CUSTOM::callProtocol (std::string input_str, std::string &result, const
 		std::vector<std::string> tokens;
 		if (calls_itr->second.input_sqf_parser)
 		{
+			tokens.push_back(callname);
 			if (found != std::string::npos)
 			{
-				tokens.push_back(callname);
 				std::string tokens_str = input_str.substr(found+1);
 				sqf::parser(tokens_str, tokens);
 			}
@@ -769,9 +776,9 @@ bool SQL_CUSTOM::callProtocol (std::string input_str, std::string &result, const
 			boost::split(tokens, input_str, boost::is_any_of(":"));
 		}
 
-		if ((tokens.size()-1) != calls_itr->second.highest_input_value)
+		if (tokens.empty() || ((tokens.size() - 1) != static_cast<std::size_t>(calls_itr->second.highest_input_value)))
 		{
-			throw extDB3Exception("Config Invalid Number Number of Inputs Got " + std::to_string(tokens.size()-1) + " Expected " + std::to_string(calls_itr->second.highest_input_value));
+			throw extDB3Exception("Config Invalid Number of Inputs Got " + std::to_string(tokens.empty() ? 0 : (tokens.size() - 1)) + " Expected " + std::to_string(calls_itr->second.highest_input_value));
 		}
 
 		bool success = false;
@@ -781,7 +788,10 @@ bool SQL_CUSTOM::callProtocol (std::string input_str, std::string &result, const
 			{
 				if (!query(input_str, result, result_vec, tokens, session, insertID, calls_itr))
 				{
-					// DO NOTHING
+					if (result == "[0,\"Error Strip Char Found\"]")
+					{
+						return true;
+					}
 				} else {
 					success = true;
 					break;
@@ -789,19 +799,20 @@ bool SQL_CUSTOM::callProtocol (std::string input_str, std::string &result, const
 			}
 
 		} else {
-			// -------------------
 			// Prepared Statement
-			// -------------------
 			for (int i = 0; i <= calls_itr->second.num_of_retrys; ++i)
 			{
 				MariaDBStatement *session_statement_itr = nullptr;
 				if (!preparedStatementPrepare(input_str, result, result_vec, session, session_statement_itr, callname, calls_itr))
 				{
-					// DO NOTHING
+					// Retry on transient prepare failure
 				} else {
 					if (!preparedStatementExecute(input_str, result, result_vec, session, session_statement_itr, callname, calls_itr, tokens, insertID))
 					{
-						// DO NOTHING
+						if (result == "[0,\"Error Strip Char Found\"]")
+						{
+							return true;
+						}
 					} else {
 						success = true;
 						break;

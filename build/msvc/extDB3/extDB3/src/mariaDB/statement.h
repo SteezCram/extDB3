@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -20,6 +21,10 @@ class MariaDBStatement
 public:
 	MariaDBStatement();
 	~MariaDBStatement();
+	MariaDBStatement(const MariaDBStatement&) = delete;
+	MariaDBStatement& operator=(const MariaDBStatement&) = delete;
+	MariaDBStatement(MariaDBStatement&& other) noexcept;
+	MariaDBStatement& operator=(MariaDBStatement&& other) noexcept;
 
 	struct mysql_bind_param
 	{
@@ -28,7 +33,7 @@ public:
 		std::unique_ptr<char[]> buffer_c;
 		std::size_t length = 0;
 		bool is_unsigned = false;
-		MYSQL_TIME time_buffer;
+		MYSQL_TIME time_buffer = {};
 	};
 
 	void init(MariaDBConnector &connector);
@@ -36,37 +41,38 @@ public:
 	void prepare(std::string & sql_query);
 	unsigned long getParamsCount();
 	void bindParams(std::vector<mysql_bind_param> &params);
-	void execute(std::vector<sql_option> &output_options, std::string &strip_chars, int &strip_chars_mode, std::string &insertID, std::vector<std::vector<std::string>> &result_vec);
+	void execute(const std::vector<sql_option> &output_options, const std::string &strip_chars, int strip_chars_mode, std::string &insertID, std::vector<std::vector<std::string>> &result_vec);
 	bool errorCheck();
 
 private:
 	bool prepared = false;
-	MariaDBConnector *connector_ptr;
+	MariaDBConnector *connector_ptr = nullptr;
 
-	MYSQL_RES *mysql_stmt_result_metadata_ptr = NULL;
-	MYSQL_STMT *mysql_stmt_ptr = NULL;
+	MYSQL_RES *mysql_stmt_result_metadata_ptr = nullptr;
+	MYSQL_STMT *mysql_stmt_ptr = nullptr;
 
-	MYSQL_BIND *mysql_bind_params = NULL;
-	MYSQL_BIND *mysql_bind_result = NULL;
-	MYSQL_FIELD *fields = NULL;
+	std::vector<MYSQL_BIND> mysql_bind_params;
+	std::vector<my_bool> param_is_null;
+	std::vector<MYSQL_BIND> mysql_bind_result;
+	MYSQL_FIELD *fields = nullptr;
 
-	unsigned int num_fields;
+	unsigned int num_fields = 0;
 
 	struct mysql_bind_field
 	{
-		unsigned long      length;
-		my_bool            isNull;
-		my_bool            error;
-		//enum_field_types   type;
+		unsigned long      length = 0;
+		my_bool            isNull = 0;
+		my_bool            error = 0;
 
 		std::vector<char>  buffer;
-		short int          buffer_short;
-		int                buffer_long;
-		long long int      buffer_longlong;
-		float              buffer_float;
-		double             buffer_double;
-		
-		MYSQL_TIME         buffer_mysql_time;
+		int8_t             buffer_tiny = 0;
+		int16_t            buffer_short = 0;
+		int32_t            buffer_long = 0;
+		int64_t            buffer_longlong = 0;
+		float              buffer_float = 0.0f;
+		double             buffer_double = 0.0;
+
+		MYSQL_TIME         buffer_mysql_time = {};
 	};
 	std::vector<mysql_bind_field> bind_data;
 };

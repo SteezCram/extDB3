@@ -5,14 +5,33 @@
 
 #include "query.h"
 
+#include <cstdint>
+#include <cstring>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
 
+#include <boost/algorithm/string.hpp>
 #include <mariadb/errmsg.h>
 
 #include "exceptions.h"
 #include "../md5/md5.h"
+
+namespace
+{
+	struct MysqlResultGuard
+	{
+		MYSQL_RES *res;
+		explicit MysqlResultGuard(MYSQL_RES *r) : res(r) {}
+		~MysqlResultGuard()
+		{
+			if (res)
+			{
+				mysql_free_result(res);
+			}
+		}
+	};
+}
 
 
 MariaDBQuery::MariaDBQuery()
@@ -34,34 +53,47 @@ void MariaDBQuery::init(MariaDBConnector &connector)
 }
 
 
-void MariaDBQuery::get(std::vector<sql_option> &output_options, std::string &strip_chars, int &strip_chars_mode, std::string &insertID, std::vector<std::vector<std::string>> &result_vec)
+void MariaDBQuery::get(const std::vector<sql_option> &output_options, const std::string &strip_chars, int strip_chars_mode, std::string &insertID, std::vector<std::vector<std::string>> &result_vec)
 {
 	result_vec.clear();
+	static const sql_option default_option{};
 	do {
-		MYSQL_RES *result = (mysql_store_result(connector_ptr->mysql_ptr));  // Returns NULL for Errors & No Result
+		MYSQL_RES *result = (mysql_store_result(connector_ptr->mysql_ptr));
 		insertID = std::to_string(mysql_insert_id(connector_ptr->mysql_ptr));
 		if (!result)
 		{
 			std::string error_msg(mysql_error(connector_ptr->mysql_ptr));
-			mysql_free_result(result);
 			if (!error_msg.empty())
 			{
 				throw MariaDBQueryException(connector_ptr->mysql_ptr);
 			}
 		} else {
+			MysqlResultGuard guard(result);
 			unsigned int num_fields = mysql_num_fields(result);
 			if (num_fields > 0)
 			{
 				MYSQL_ROW row;
-				MYSQL_FIELD *fields;
-				fields = mysql_fetch_fields(result);
-				output_options.resize(num_fields);
+				MYSQL_FIELD *fields = mysql_fetch_fields(result);
 
 				while ((row = mysql_fetch_row(result)) != NULL)
 				{
+					unsigned long *lengths = mysql_fetch_lengths(result);
 					std::vector<std::string> field_row;
+					field_row.reserve(num_fields);
 					for (unsigned int i = 0; i < num_fields; i++)
 					{
+						const sql_option &opt = (i < output_options.size()) ? output_options[i] : default_option;
+						if (!row[i])
+						{
+							if (opt.nullConvert)
+							{
+								field_row.emplace_back("objNull");
+							} else {
+								field_row.emplace_back("\"\"");
+							}
+							continue;
+						}
+
 						switch (fields[i].type)
 						{
 							case MYSQL_TYPE_DATE:
@@ -92,6 +124,7 @@ void MariaDBQuery::get(std::vector<sql_option> &output_options, std::string &str
 								}
 								break;
 							}
+							case MYSQL_TYPE_TIMESTAMP:
 							case MYSQL_TYPE_DATETIME:
 							{
 								try
@@ -150,7 +183,7 @@ void MariaDBQuery::get(std::vector<sql_option> &output_options, std::string &str
 							}
 							case MYSQL_TYPE_NULL:
 							{
-								if (output_options[i].nullConvert)
+								if (opt.nullConvert)
 								{
 									field_row.emplace_back("objNull");
 								} else {
@@ -160,9 +193,9 @@ void MariaDBQuery::get(std::vector<sql_option> &output_options, std::string &str
 							}
 							default:
 							{
-								std::string tmp_str(row[i]);
+								std::string tmp_str(row[i], lengths ? lengths[i] : std::strlen(row[i]));
 
-								if (output_options[i].strip)
+								if (opt.strip)
 								{
 									std::string stripped_str(tmp_str);
 									for (auto &strip_char : strip_chars)
@@ -173,26 +206,25 @@ void MariaDBQuery::get(std::vector<sql_option> &output_options, std::string &str
 									{
 										switch (strip_chars_mode)
 										{
-											case 2: // Log + Error
+											case 2:
 												throw extDB3Exception("Bad Character detected from database query");
-											//case 1: // Log
-												//logger->warn("extDB3: SQL_CUSTOM: Error Bad Char Detected: Input: {0} Token: {1}", input_str, processed_inputs[i].buffer);
 										}
 										tmp_str = std::move(stripped_str);
 									}
 								}
-								if (output_options[i].beguidConvert)
+								if (opt.beguidConvert)
 								{
 									try
 									{
-										int64_t steamID = std::stoll(tmp_str, nullptr);
+										uint64_t steamID = std::stoull(tmp_str, nullptr);
 										std::stringstream bestring;
-										int8_t i = 0, parts[8] = { 0 };
-										do parts[i++] = steamID & 0xFF;
-										while (steamID >>= 8);
+										int idx = 0;
+										uint8_t parts[8] = { 0 };
+										do parts[idx++] = static_cast<uint8_t>(steamID & 0xFF);
+										while ((steamID >>= 8) && idx < 8);
 										bestring << "BE";
-										for (int i = 0; i < sizeof(parts); i++) {
-											bestring << char(parts[i]);
+										for (std::size_t j = 0; j < sizeof(parts); j++) {
+											bestring << static_cast<char>(parts[j]);
 										}
 										tmp_str = md5(bestring.str());
 									}
@@ -201,7 +233,7 @@ void MariaDBQuery::get(std::vector<sql_option> &output_options, std::string &str
 										tmp_str = "ERROR";
 									}
 								}
-								if (output_options[i].boolConvert)
+								if (opt.boolConvert)
 								{
 									if (tmp_str == "1")
 									{
@@ -210,19 +242,19 @@ void MariaDBQuery::get(std::vector<sql_option> &output_options, std::string &str
 										tmp_str = "false";
 									}
 								}
-								if (output_options[i].string_remove_escape_quotes)
+								if (opt.string_remove_escape_quotes)
 								{
 									boost::replace_all(tmp_str, "\"\"", "\"");
 								}
-								if (output_options[i].string_add_escape_quotes)
+								if (opt.string_add_escape_quotes)
 								{
 									boost::replace_all(tmp_str, "\"", "\"\"");
 								}
-								if (output_options[i].stringify)
+								if (opt.stringify)
 								{
 									tmp_str = "\"" + tmp_str + "\"";
 								}
-								if (output_options[i].stringify2)
+								if (opt.stringify2)
 								{
 									tmp_str = "'" + tmp_str + "'";
 								}
@@ -233,7 +265,6 @@ void MariaDBQuery::get(std::vector<sql_option> &output_options, std::string &str
 					result_vec.push_back(std::move(field_row));
 				}
 			}
-			mysql_free_result(result);
 		}
 	} while ((mysql_next_result(connector_ptr->mysql_ptr)) == 0);
 }
@@ -243,26 +274,27 @@ void MariaDBQuery::get(int &check_dataType_string, bool &check_dataType_null, st
 {
 	result_vec.clear();
 	do {
-		MYSQL_RES *result = (mysql_store_result(connector_ptr->mysql_ptr));  // Returns NULL for Errors & No Result
+		MYSQL_RES *result = (mysql_store_result(connector_ptr->mysql_ptr));
 		insertID = std::to_string(mysql_insert_id(connector_ptr->mysql_ptr));
 		if (!result)
 		{
 			std::string error_msg(mysql_error(connector_ptr->mysql_ptr));
-			mysql_free_result(result);
 			if (!error_msg.empty())
 			{
 				throw MariaDBQueryException(connector_ptr->mysql_ptr);
 			}
 		} else {
+			MysqlResultGuard guard(result);
 			unsigned int num_fields = mysql_num_fields(result);
 			if (num_fields > 0)
 			{
 				MYSQL_ROW row;
-				MYSQL_FIELD *fields;
-				fields = mysql_fetch_fields(result);
+				MYSQL_FIELD *fields = mysql_fetch_fields(result);
 				while ((row = mysql_fetch_row(result)) != NULL)
 				{
+					unsigned long *lengths = mysql_fetch_lengths(result);
 					std::vector<std::string> field_row;
+					field_row.reserve(num_fields);
 					for (unsigned int i = 0; i < num_fields; i++)
 					{
 						if (!(row[i]))
@@ -276,9 +308,10 @@ void MariaDBQuery::get(int &check_dataType_string, bool &check_dataType_null, st
 						} else {
 							switch(fields[i].type)
 							{
+								case MYSQL_TYPE_STRING:
 								case MYSQL_TYPE_VAR_STRING:
 								{
-									std::string tmp_str(row[i]);
+									std::string tmp_str(row[i], lengths ? lengths[i] : std::strlen(row[i]));
 									if (tmp_str.empty())
 									{
 										if (check_dataType_null)
@@ -304,9 +337,10 @@ void MariaDBQuery::get(int &check_dataType_string, bool &check_dataType_null, st
 								};
 								case MYSQL_TYPE_TINY_BLOB:
 								case MYSQL_TYPE_MEDIUM_BLOB:
+								case MYSQL_TYPE_LONG_BLOB:
 								case MYSQL_TYPE_BLOB:
 								{
-									std::string tmp_str(row[i]);
+									std::string tmp_str(row[i], lengths ? lengths[i] : std::strlen(row[i]));
 									if (tmp_str.empty())
 									{
 										if (check_dataType_null)
@@ -417,7 +451,7 @@ void MariaDBQuery::get(int &check_dataType_string, bool &check_dataType_null, st
 								}
 								default:
 								{
-									field_row.emplace_back(row[i]);
+									field_row.emplace_back(row[i], lengths ? lengths[i] : std::strlen(row[i]));
 								}
 							}
 						}
@@ -425,7 +459,6 @@ void MariaDBQuery::get(int &check_dataType_string, bool &check_dataType_null, st
 					result_vec.push_back(std::move(field_row));
 				}
 			}
-			mysql_free_result(result);
 		}
 	} while ((mysql_next_result(connector_ptr->mysql_ptr)) == 0);
 }
