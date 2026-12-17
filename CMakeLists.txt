@@ -151,10 +151,13 @@ function(extdb3_configure_target TARGET_NAME)
             _UNICODE
             _WIN32_WINNT=0x0601
         )
-        target_compile_options(${TARGET_NAME} PRIVATE /wd4996)
+        target_compile_options(${TARGET_NAME} PRIVATE /wd4996 /EHsc /MT)
         target_link_libraries(${TARGET_NAME} PRIVATE
             "${MARIADB_LIBRARY}"
             ${MARIADB_EXTRA_LIBS}
+            user32
+            advapi32
+            bcrypt
             crypt32
             secur32
             shlwapi

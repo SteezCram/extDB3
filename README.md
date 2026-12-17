@@ -19,6 +19,24 @@ cmake -S . -B build-linux-x86 -DCMAKE_BUILD_TYPE=Release -DBUILD_32BIT=ON
 cmake --build build-linux-x86 --parallel
 ```
 
+### New Features in v1.034
+- **`RVExtensionArgs` Support (backwards-compatible with `RVExtension`):**
+  - Utility: `"extDB3" callExtension ["VERSION", []]`, `["BEGUID", ["76561198012345678"]]`, `["LOCAL_TIME", []]`, `["UTC_TIME", []]`, `["UPTIME2", ["SECONDS"]]`, `["DATEADD", ["[2026,12,17,12,0,0]", "[1,0,0,0]"]]`, `["CALLBACK_STATUS", []]`
+  - Setup: `["ADD_DATABASE", ["Database"]]`, `["ADD_DATABASE_PROTOCOL", ["Database", "SQL_CUSTOM", "custom", "custom.ini"]]`, `["LOCK", []]`
+  - Queries (colon-safe for `SQL_CUSTOM` when passing parameters as separate array items):
+    - `["SYNC", ["custom", "savePlayer", _uid, _nameWithColons, _cash]]`
+    - `["ASYNC", ["custom", "logEvent", _uid, _msg]]`
+    - `["ASYNC_SAVE", ["custom", "loadPlayer", _uid]]` (poll via `["GET", [_id]]` / `["GET_MULTI", [_id]]`)
+    - `["ASYNC_CALLBACK", ["custom", "loadPlayer", _uid]]` (or `["ASYNC_CALLBACK_TAG", ["my_tag", "custom", "loadPlayer", _uid]]`)
+- **Native Async Callbacks (`RVExtensionRegisterCallback`):**
+  - Use `"extDB3" callExtension "3:<protocol>:<payload>"` or `RVExtensionArgs` `ASYNC_CALLBACK` / `ASYNC_CALLBACK_TAG`.
+  - Delivers results directly to Arma's `ExtensionCallback` mission event handler (`_name = "extDB3"`, `_function = "extDB3_async"` or custom tag, `_data = "[<id>,<result>]"` — or `"[<id>,[5]]"` for multi-part fetch via `5:<id>`).
+- **BattlEye GUID Lookup (`BEGUID`):**
+  - Legacy: `"extDB3" callExtension "9:BEGUID:76561198012345678"` -> `[1,"2d3fe9abaa51e04aa876a7bcfe84e0d6"]`
+  - Modern: `"extDB3" callExtension ["BEGUID", ["76561198012345678"]]`
+- **Live Color Console (`[Log] Console = true` in `extdb3-conf.ini`):**
+  - Opens a color console window on Windows (or colored ANSI stdout on Linux) streaming live SQL queries (`cyan`), info (`green`), warnings (`yellow`), and errors (`red`).
+
 # Description
 extDB3 is an Arma3 Addon for connecting to Databases (currently only MariaDB/MySQL).
 The main purpose for extDB3 is for persistent missions in Arma.
