@@ -99,6 +99,7 @@ function(extdb3_configure_target TARGET_NAME)
     )
 
     target_compile_definitions(${TARGET_NAME} PRIVATE
+        BOOST_ALL_NO_LIB
         BOOST_ERROR_CODE_HEADER_ONLY
         BOOST_SYSTEM_NO_LIB
         BOOST_DATE_TIME_NO_LIB

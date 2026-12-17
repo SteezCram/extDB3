@@ -37,6 +37,7 @@ documentation and/or software.
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
+#include <string>
 
 #ifdef _MSC_VER
 #pragma warning(disable : 4996)
