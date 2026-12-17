@@ -1,12 +1,13 @@
 # extDB3
 I have created this repository as an archive to download extDB3, since the repository was closed by bitbucket https://bitbucket.org/torndeco/extdb3/.
 
-Both Linux x86 (`extDB3.so`) and Linux x64 (`extDB3_x64.so`) binaries are included (v1.034).
+Both Linux (`extDB3.so`, `extDB3_x64.so`) and Windows (`extDB3.dll`, `extDB3_x64.dll`) x86 & x64 binaries are included (**v1.035**).
 
-### Linux Requirements (v1.034+)
-- As of **v1.034**, both `extDB3.so` (32-bit) and `extDB3_x64.so` (64-bit) are statically linked against `libstdc++`, `libgcc`, and MariaDB Connector/C with **no `libtbb2` / `libtbbmalloc2` / `libtbb2:i386` dependency**.
+### Requirements (v1.034+ / v1.035)
+- **Windows:** Both `extDB3.dll` (32-bit) and `extDB3_x64.dll` (64-bit) are statically linked (`/MT`, static MariaDB Connector/C, Windows Schannel TLS) with **no `tbbmalloc.dll` / `tbbmalloc_x64.dll`, `libmariadb.dll`, or VC++ Redistributable dependency**.
+- **Linux:** Both `extDB3.so` (32-bit) and `extDB3_x64.so` (64-bit) are statically linked against `libstdc++`, `libgcc`, and MariaDB Connector/C with **no `libtbb2` / `libtbbmalloc2` / `libtbb2:i386` dependency**.
 - No extra `apt` packages are required on modern Debian 12+, Ubuntu 22.04/24.04+, or container hosts (Pterodactyl/Docker).
-- *(Note for legacy v1.031–v1.033 binaries on Debian 12+: `libtbb2` was removed and replaced by `libtbbmalloc2` — upgrade to v1.034 to avoid TBB altogether.)*
+- *(Note for legacy v1.031–v1.033 binaries on Debian 12+: `libtbb2` was removed and replaced by `libtbbmalloc2` — upgrade to v1.035 to avoid TBB altogether.)*
 
 ### Building on Linux (x64 & x86)
 ```bash
@@ -19,7 +20,7 @@ cmake -S . -B build-linux-x86 -DCMAKE_BUILD_TYPE=Release -DBUILD_32BIT=ON
 cmake --build build-linux-x86 --parallel
 ```
 
-### New Features in v1.034
+### New Features in v1.035
 - **`RVExtensionArgs` Support (backwards-compatible with `RVExtension`):**
   - Utility: `"extDB3" callExtension ["VERSION", []]`, `["BEGUID", ["76561198012345678"]]`, `["LOCAL_TIME", []]`, `["UTC_TIME", []]`, `["UPTIME2", ["SECONDS"]]`, `["DATEADD", ["[2026,12,17,12,0,0]", "[1,0,0,0]"]]`, `["CALLBACK_STATUS", []]`
   - Setup: `["ADD_DATABASE", ["Database"]]`, `["ADD_DATABASE_PROTOCOL", ["Database", "SQL_CUSTOM", "custom", "custom.ini"]]`, `["LOCK", []]`
