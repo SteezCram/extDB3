@@ -93,4 +93,5 @@ private:
 	void getUTCTime(std::string &input_str, std::string &result);
 
 	void getDateAdd(std::string &token, std::string &token2, std::string &result);
+	void getBeGuid(const std::string &steam_id, std::string &result);
 };

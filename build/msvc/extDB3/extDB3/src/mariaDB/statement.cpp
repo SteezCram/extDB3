@@ -595,25 +595,8 @@ void MariaDBStatement::execute(const std::vector<sql_option> &output_options, co
 					}
 					if (opt.beguidConvert)
 					{
-						try
-						{
-							uint64_t steamID = std::stoull(tmp_str, nullptr);
-							std::stringstream bestring;
-							int idx = 0;
-							uint8_t parts[8] = { 0 };
-							do parts[idx++] = static_cast<uint8_t>(steamID & 0xFF);
-							while ((steamID >>= 8) && idx < 8);
-							bestring << "BE";
-							for (std::size_t j = 0; j < sizeof(parts); j++)
-							{
-								bestring << static_cast<char>(parts[j]);
-							}
-							tmp_str = md5(bestring.str());
-						}
-						catch (std::exception const &)
-						{
-							tmp_str = "ERROR";
-						}
+						std::string guid;
+						tmp_str = steamIdToBeGuid(tmp_str, guid) ? std::move(guid) : "ERROR";
 					}
 					if (opt.boolConvert)
 					{

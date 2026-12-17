@@ -936,6 +936,21 @@ void Ext::getDateAdd(std::string &token, std::string &token2, std::string &resul
 }
 
 
+void Ext::getBeGuid(const std::string &steam_id, std::string &result)
+{
+	std::string guid;
+	if (steamIdToBeGuid(steam_id, guid))
+	{
+		result = "[1,\"" + guid + "\"]";
+	}
+	else
+	{
+		result = "[0,\"Error Invalid SteamID\"]";
+		logger->warn("extDB3: BEGUID: invalid SteamID input: {0}", steam_id);
+	}
+}
+
+
 void Ext::getLocalTime(std::string &result)
 {
 	boost::posix_time::ptime ptime = boost::posix_time::second_clock::local_time();
@@ -1232,6 +1247,12 @@ void Ext::callExtension(char *output, const int &output_size, const char *functi
 									getUTCTime(tokens[2], result);
 									safeCopyOutput(output, output_size, result);
 								}
+								else if (tokens[1] == "BEGUID")
+								{
+									std::string result;
+									getBeGuid(tokens[2], result);
+									safeCopyOutput(output, output_size, result);
+								}
 								else if (tokens[1] == "UNLOCK")
 								{
 									safeCopyOutput(output, output_size, "[0]");
@@ -1370,6 +1391,12 @@ void Ext::callExtension(char *output, const int &output_size, const char *functi
 								{
 									std::string result;
 									getUTCTime(tokens[2], result);
+									safeCopyOutput(output, output_size, result);
+								}
+								else if (tokens[1] == "BEGUID")
+								{
+									std::string result;
+									getBeGuid(tokens[2], result);
 									safeCopyOutput(output, output_size, result);
 								}
 								else if (tokens[1] == "ADD_DATABASE")

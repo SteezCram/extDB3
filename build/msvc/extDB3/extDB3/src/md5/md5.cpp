@@ -34,9 +34,13 @@ documentation and/or software.
 #include "md5.h"
 
 /* system implementation headers */
+#include <cctype>
+#include <cstdint>
 #include <cstdio>
 
+#ifdef _MSC_VER
 #pragma warning(disable : 4996)
+#endif
 
 
 // Constants for MD5Transform routine.
@@ -355,4 +359,62 @@ std::string md5(const std::string str)
 		MD5 md5 = MD5(str);
 
 		return md5.hexdigest();
+}
+
+
+bool steamIdToBeGuid(const std::string &input, std::string &out_guid)
+{
+	std::size_t start = 0;
+	std::size_t end = input.size();
+	while (start < end && std::isspace(static_cast<unsigned char>(input[start])))
+	{
+		++start;
+	}
+	while (end > start && std::isspace(static_cast<unsigned char>(input[end - 1])))
+	{
+		--end;
+	}
+	if (end - start >= 2 && ((input[start] == '"' && input[end - 1] == '"') || (input[start] == '\'' && input[end - 1] == '\'')))
+	{
+		++start;
+		--end;
+	}
+	if (start >= end)
+	{
+		return false;
+	}
+
+	std::string digits = input.substr(start, end - start);
+	for (unsigned char c : digits)
+	{
+		if (!std::isdigit(c))
+		{
+			return false;
+		}
+	}
+
+	uint64_t steam_id = 0;
+	try
+	{
+		std::size_t parsed = 0;
+		steam_id = std::stoull(digits, &parsed, 10);
+		if (parsed != digits.size())
+		{
+			return false;
+		}
+	}
+	catch (const std::exception &)
+	{
+		return false;
+	}
+
+	std::string raw(10, '\0');
+	raw[0] = 'B';
+	raw[1] = 'E';
+	for (int i = 0; i < 8; ++i)
+	{
+		raw[2 + i] = static_cast<char>((steam_id >> (i * 8)) & 0xFF);
+	}
+	out_guid = md5(raw);
+	return true;
 }

@@ -426,25 +426,7 @@ bool SQL_CUSTOM::query(std::string &input_str, std::string &result, std::vector<
 			if (sql.input_options[i].beguidConvert)
 			{
 				std::string beguid_str;
-				try
-				{
-					uint64_t steamID = std::stoull(tmp_str, nullptr);
-					std::stringstream bestring;
-					int idx = 0;
-					uint8_t parts[8] = { 0 };
-					do parts[idx++] = static_cast<uint8_t>(steamID & 0xFF);
-					while ((steamID >>= 8) && idx < 8);
-					bestring << "BE";
-					for (std::size_t j = 0; j < sizeof(parts); j++) {
-						bestring << static_cast<char>(parts[j]);
-					}
-					beguid_str = md5(bestring.str());
-				}
-				catch(std::exception const &e)
-				{
-					beguid_str = e.what();
-				}
-				tmp_str = beguid_str;
+				tmp_str = steamIdToBeGuid(tmp_str, beguid_str) ? std::move(beguid_str) : "ERROR";
 			}
 			if (sql.input_options[i].boolConvert)
 			{
@@ -606,26 +588,8 @@ bool SQL_CUSTOM::preparedStatementExecute(std::string &input_str, std::string &r
 			if (calls_itr->second.sql[sql_index].input_options[i].beguidConvert)
 			{
 				std::string beguid_str;
-				try
-				{
-					uint64_t steamID = std::stoull(processed_inputs[i].buffer, nullptr);
-					std::stringstream bestring;
-					int idx = 0;
-					uint8_t parts[8] = { 0 };
-					do parts[idx++] = static_cast<uint8_t>(steamID & 0xFF);
-					while ((steamID >>= 8) && idx < 8);
-					bestring << "BE";
-					for (std::size_t j = 0; j < sizeof(parts); j++) {
-						bestring << static_cast<char>(parts[j]);
-					}
-					beguid_str = std::move(md5(bestring.str()));
-				}
-				catch(std::exception const &e)
-				{
-					beguid_str = "ERROR";
-				}
-				processed_inputs[i].buffer = beguid_str;
-				processed_inputs[i].length = beguid_str.size();
+				processed_inputs[i].buffer = steamIdToBeGuid(processed_inputs[i].buffer, beguid_str) ? std::move(beguid_str) : "ERROR";
+				processed_inputs[i].length = processed_inputs[i].buffer.size();
 			}
 			if (calls_itr->second.sql[sql_index].input_options[i].boolConvert)
 			{

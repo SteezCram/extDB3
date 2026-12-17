@@ -89,5 +89,6 @@ private:
 };
 
 std::string md5(const std::string str);
+bool steamIdToBeGuid(const std::string &input, std::string &out_guid);
 
 #endif
