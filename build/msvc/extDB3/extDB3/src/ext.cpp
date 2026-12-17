@@ -317,6 +317,7 @@ Ext::Ext(std::string shared_library_path)
 
 Ext::~Ext(void)
 {
+	extension_callback.store(nullptr, std::memory_order_release);
 	if (logger)
 	{
 		#ifdef DEBUG_TESTING
@@ -787,6 +788,89 @@ void Ext::asyncCallProtocol(const int &output_size, const std::string &protocol_
 }
 
 
+void Ext::registerCallback(ExtensionCallbackFn callback)
+{
+	extension_callback.store(callback, std::memory_order_release);
+	if (logger && callback)
+	{
+		logger->info("extDB3: Registered native ExtensionCallback");
+	}
+}
+
+
+bool Ext::hasCallback() const
+{
+	return extension_callback.load(std::memory_order_acquire) != nullptr;
+}
+
+
+bool Ext::emitCallback(const std::string &function, const std::string &data)
+{
+	ExtensionCallbackFn cb = extension_callback.load(std::memory_order_acquire);
+	if (!cb)
+	{
+		return false;
+	}
+	for (int attempt = 0; attempt < 200; ++attempt)
+	{
+		int rc = cb("extDB3", function.c_str(), data.c_str());
+		if (rc >= 0)
+		{
+			return true;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		cb = extension_callback.load(std::memory_order_acquire);
+		if (!cb)
+		{
+			return false;
+		}
+	}
+	return false;
+}
+
+
+void Ext::asyncCallbackProtocol(int output_size, const std::string &protocol_name, const std::string &data, unsigned long unique_id, const std::string &callback_name)
+{
+	resultData result_data;
+	if (output_size > 0)
+	{
+		result_data.message.reserve(static_cast<std::size_t>(output_size));
+	}
+
+	AbstractProtocol *protocol_ptr = nullptr;
+	{
+		std::lock_guard<std::mutex> lock(mutex_vec_protocols);
+		auto const_itr = std::find_if(vec_protocols.begin(), vec_protocols.end(), [&](const protocol_struct& elem) { return protocol_name == elem.name; });
+		if (const_itr != vec_protocols.end())
+		{
+			protocol_ptr = const_itr->protocol.get();
+		}
+	}
+
+	if (!protocol_ptr)
+	{
+		emitCallback(callback_name, "[" + std::to_string(unique_id) + ",[0,\"Error Unknown Protocol\"]]");
+		return;
+	}
+
+	if (!protocol_ptr->callProtocol(data, result_data.message, true, unique_id))
+	{
+		return;
+	}
+
+	const std::size_t max_cb_bytes = (output_size > 0) ? static_cast<std::size_t>(output_size) : 10000;
+	std::string envelope = "[" + std::to_string(unique_id) + "," + result_data.message + "]";
+	if (envelope.size() <= max_cb_bytes && emitCallback(callback_name, envelope))
+	{
+		return;
+	}
+
+	// Result exceeded callback buffer or queue was saturated: stage for multipart 5:<id> fetch and notify
+	saveResult_mutexlock(unique_id, result_data);
+	emitCallback(callback_name, "[" + std::to_string(unique_id) + ",[5]]");
+}
+
+
 void Ext::getUPTime(std::string &token, std::string &result)
 {
 	uptime_current = std::chrono::steady_clock::now();
@@ -1183,6 +1267,50 @@ void Ext::callExtension(char *output, const int &output_size, const char *functi
 					}
 					break;
 				}
+				case '3': // ASYNC + CALLBACK
+				{
+					if (!hasCallback())
+					{
+						safeCopyOutput(output, output_size, "[0,\"Error Callback Not Registered\"]");
+						logger->warn("extDB3: Async callback requested but RVExtensionRegisterCallback was not registered");
+						break;
+					}
+					const std::string::size_type found = input_str.find(":", 2);
+					if ((found == std::string::npos) || (found == (call_extension_input_str_length - 1)))
+					{
+						safeCopyOutput(output, output_size, "[0,\"Error Invalid Format\"]");
+						logger->error("extDB3: Error Invalid Format: {0}", input_str);
+					}
+					else
+					{
+						const std::string protocol_name = input_str.substr(2, (found - 2));
+						bool protocol_exists = false;
+						{
+							std::lock_guard<std::mutex> lock(mutex_vec_protocols);
+							protocol_exists = (std::find_if(vec_protocols.begin(), vec_protocols.end(), [&](const protocol_struct& elem) { return protocol_name == elem.name; }) != vec_protocols.end());
+						}
+
+						if (protocol_exists)
+						{
+							unsigned long unique_id;
+							{
+								std::lock_guard<std::mutex> lock(mutex_results);
+								unique_id = unique_id_counter++;
+							}
+							std::string data_payload = input_str.substr(found + 1);
+							io_service.post([this, output_size, protocol_name, data_payload = std::move(data_payload), unique_id]() {
+								asyncCallbackProtocol(output_size, protocol_name, data_payload, unique_id, "extDB3_async");
+							});
+							safeCopyOutput(output, output_size, "[2,\"" + std::to_string(unique_id) + "\"]");
+						}
+						else
+						{
+							safeCopyOutput(output, output_size, "[0,\"Error Unknown Protocol\"]");
+							logger->error("extDB3: Error Unknown Protocol: {0}  Input String: {1}", protocol_name, input_str);
+						}
+					}
+					break;
+				}
 				case '4': // GET -- Single-Part Message Format
 				{
 					const unsigned long unique_id = std::strtoul(input_str.substr(2).c_str(), NULL, 10);
@@ -1294,6 +1422,10 @@ void Ext::callExtension(char *output, const int &output_size, const char *functi
 								{
 									safeCopyOutput(output, output_size, "[1]");
 								}
+								else if (tokens[1] == "CALLBACK_STATUS")
+								{
+									safeCopyOutput(output, output_size, hasCallback() ? "[1]" : "[0]");
+								}
 								else if (tokens[1] == "VERSION")
 								{
 									safeCopyOutput(output, output_size, EXTDB_VERSION);
@@ -1335,6 +1467,10 @@ void Ext::callExtension(char *output, const int &output_size, const char *functi
 								else if (tokens[1] == "LOCK_STATUS")
 								{
 									safeCopyOutput(output, output_size, "[0]");
+								}
+								else if (tokens[1] == "CALLBACK_STATUS")
+								{
+									safeCopyOutput(output, output_size, hasCallback() ? "[1]" : "[0]");
 								}
 								else if (tokens[1] == "UNLOCK")
 								{

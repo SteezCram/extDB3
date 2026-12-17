@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <mutex>
@@ -30,6 +31,8 @@ public:
 	void stop();
 	void idleCleanup(const boost::system::error_code& ec);
 	void callExtension(char *output, const int &output_size, const char *function);
+	void registerCallback(ExtensionCallbackFn callback);
+	bool hasCallback() const;
 
 	struct protocol_struct
 	{
@@ -65,6 +68,9 @@ private:
 	std::unordered_map<unsigned long, resultData> stored_results;
 	std::mutex mutex_results; // Using Same Lock for Unique ID aswell
 
+	// Native Arma 3 ExtensionCallback
+	std::atomic<ExtensionCallbackFn> extension_callback{nullptr};
+
 	// UPTimer
 	std::chrono::time_point<std::chrono::steady_clock> uptime_start;
 	std::chrono::time_point<std::chrono::steady_clock> uptime_current;
@@ -80,6 +86,8 @@ private:
 	void syncCallProtocol(char *output, const int &output_size, std::string &input_str);
 	void onewayCallProtocol(std::string input_str);
 	void asyncCallProtocol(const int &output_size, const std::string &protocol_name, const std::string &data, const unsigned long unique_id);
+	void asyncCallbackProtocol(int output_size, const std::string &protocol_name, const std::string &data, unsigned long unique_id, const std::string &callback_name);
+	bool emitCallback(const std::string &function, const std::string &data);
 
 	const unsigned long saveResult_mutexlock(const resultData &result_data);
 	void saveResult_mutexlock(const unsigned long &unique_id, const resultData &result_data);

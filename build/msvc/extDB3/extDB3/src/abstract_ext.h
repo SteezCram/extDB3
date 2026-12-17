@@ -16,6 +16,12 @@
 #define EXTDB_VERSION "1.034"
 #define EXTDB_CONF_VERSION 1
 
+#ifdef _MSC_VER
+	typedef int (__stdcall *ExtensionCallbackFn)(char const *name, char const *function, char const *data);
+#else
+	typedef int (*ExtensionCallbackFn)(char const *name, char const *function, char const *data);
+#endif
+
 
 class AbstractExt
 {

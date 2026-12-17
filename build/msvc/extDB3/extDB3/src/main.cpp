@@ -14,6 +14,7 @@
 
 
 Ext *extension = nullptr;
+ExtensionCallbackFn pending_callback = nullptr;
 
 namespace
 {
@@ -49,13 +50,19 @@ namespace
 			lib_path = std::filesystem::path(dl_info.dli_fname).string();
 		}
 		extension = new Ext(lib_path);
+		if (pending_callback)
+		{
+			extension->registerCallback(pending_callback);
+		}
 	}
 
 	static void __attribute__((destructor))
 	extension_destroy(void)
 	{
+		pending_callback = nullptr;
 		if (extension)
 		{
+			extension->registerCallback(nullptr);
 			delete extension;
 			extension = nullptr;
 		}
@@ -66,6 +73,16 @@ namespace
 		EXTDB3_EXPORT void RVExtension(char *output, int outputSize, const char *function);
 		EXTDB3_EXPORT void RVExtensionVersion(char* output, int outputSize);
 		EXTDB3_EXPORT int RVExtensionArgs(char* output, int outputSize, const char* function, const char** argv, int argc);
+		EXTDB3_EXPORT void RVExtensionRegisterCallback(ExtensionCallbackFn func);
+	}
+
+	EXTDB3_EXPORT void RVExtensionRegisterCallback(ExtensionCallbackFn func)
+	{
+		pending_callback = func;
+		if (extension)
+		{
+			extension->registerCallback(func);
+		}
 	}
 
 	EXTDB3_EXPORT void RVExtension(char *output, int outputSize, const char *function)
@@ -114,11 +131,17 @@ namespace
 					WCHAR path[MAX_PATH + 1] = { 0 };
 					GetModuleFileNameW((HINSTANCE)&__ImageBase, path, MAX_PATH);
 					extension = new Ext(std::filesystem::path(path).string());
+					if (pending_callback)
+					{
+						extension->registerCallback(pending_callback);
+					}
 				}
 				break;
 			case DLL_PROCESS_DETACH:
+				pending_callback = nullptr;
 				if (extension)
 				{
+					extension->registerCallback(nullptr);
 					extension->stop();
 					delete extension;
 					extension = nullptr;
@@ -136,6 +159,16 @@ namespace
 		__declspec(dllexport) void __stdcall RVExtension(char *output, int outputSize, const char *function);
 		__declspec(dllexport) int __stdcall RVExtensionArgs(char* output, int outputSize, const char* function, const char** argv, int argc);
 		__declspec(dllexport) void __stdcall RVExtensionVersion(char* output, int outputSize);
+		__declspec(dllexport) void __stdcall RVExtensionRegisterCallback(ExtensionCallbackFn func);
+	}
+
+	void __stdcall RVExtensionRegisterCallback(ExtensionCallbackFn func)
+	{
+		pending_callback = func;
+		if (extension)
+		{
+			extension->registerCallback(func);
+		}
 	}
 
 	void __stdcall RVExtension(char *output, int outputSize, const char *function)
