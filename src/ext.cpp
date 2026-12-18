@@ -314,7 +314,6 @@ Ext::Ext(std::string shared_library_path)
 		logger->info(R"( \___| /_/\_\  \__| |____/ |____/ |____/)");
 		logger->info("===========================================");
 		logger->info("  extDB3 v{0}  |  {1}", EXTDB_VERSION, platform_name);
-		logger->info("  https://github.com/Ni1kko/extDB3");
 		logger->info("===========================================");
 		logger->info("");
 

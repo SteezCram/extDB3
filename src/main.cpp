@@ -117,7 +117,7 @@ namespace
 
 	EXTDB3_EXPORT void RVExtensionVersion(char* output, int outputSize)
 	{
-		copyExtensionOutput(output, outputSize, "extDB3 v1036 Linux");
+		copyExtensionOutput(output, outputSize, "extDB3 v1037 Linux");
 	}
 
 
@@ -209,6 +209,6 @@ namespace
 
 	void __stdcall RVExtensionVersion(char* output, int outputSize)
 	{
-		copyExtensionOutput(output, outputSize, "extDB3 v1036 Windows");
+		copyExtensionOutput(output, outputSize, "extDB3 v1037 Windows");
 	}
 #endif
