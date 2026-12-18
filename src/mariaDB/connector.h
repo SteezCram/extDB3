@@ -16,7 +16,9 @@ public:
 	MariaDBConnector();
 	~MariaDBConnector();
 
-	void init(std::string &host, unsigned int &port, std::string &user, std::string &password, std::string &db);
+	void init(std::string &host, unsigned int &port, std::string &user, std::string &password, std::string &db,
+		bool ssl = false, bool ssl_verify = false,
+		const std::string &ssl_ca = "", const std::string &ssl_cert = "", const std::string &ssl_key = "");
 	void connect();
 	unsigned long long getInsertId();
 	int ping();
@@ -33,6 +35,11 @@ private:
 		std::string password;
 		std::string db;
 		unsigned int port = 3306;
+		bool ssl = false;
+		bool ssl_verify = false;
+		std::string ssl_ca;
+		std::string ssl_cert;
+		std::string ssl_key;
 	};
 	login_data_struct login_data;
 

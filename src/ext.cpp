@@ -600,9 +600,14 @@ void Ext::connectDatabase(char *output, int output_size, const std::string &data
 			std::string username = ptree.get<std::string>(database_conf + ".Username");
 			std::string password = ptree.get<std::string>(database_conf + ".Password");
 			std::string database = ptree.get<std::string>(database_conf + ".Database");
+			bool ssl = ptree.get<bool>(database_conf + ".SSL", false);
+			bool ssl_verify = ptree.get<bool>(database_conf + ".SSL Verify", false);
+			std::string ssl_ca = ptree.get<std::string>(database_conf + ".SSL CA", "");
+			std::string ssl_cert = ptree.get<std::string>(database_conf + ".SSL Cert", "");
+			std::string ssl_key = ptree.get<std::string>(database_conf + ".SSL Key", "");
 
 			MariaDBPool *database_pool = &mariadb_databases[database_id];
-			database_pool->init(ip, port, username, password, database);
+			database_pool->init(ip, port, username, password, database, ssl, ssl_verify, ssl_ca, ssl_cert, ssl_key);
 
 			{
 				std::lock_guard<std::mutex> lock(mutex_mariadb_idle_cleanup_timer);

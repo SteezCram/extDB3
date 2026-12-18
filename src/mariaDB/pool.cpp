@@ -21,13 +21,19 @@ MariaDBPool::~MariaDBPool(void)
 }
 
 
-void MariaDBPool::init(std::string &host, unsigned int &port, std::string &user, std::string &password, std::string &db)
+void MariaDBPool::init(std::string &host, unsigned int &port, std::string &user, std::string &password, std::string &db,
+	bool ssl, bool ssl_verify, const std::string &ssl_ca, const std::string &ssl_cert, const std::string &ssl_key)
 {
 	login_data.host = host;
 	login_data.port = port;
 	login_data.user = user;
 	login_data.password = password;
 	login_data.db = db;
+	login_data.ssl = ssl;
+	login_data.ssl_verify = ssl_verify;
+	login_data.ssl_ca = ssl_ca;
+	login_data.ssl_cert = ssl_cert;
+	login_data.ssl_key = ssl_key;
 
 	putBack(get()); // Force Start MySQL Connection + Return MySQL Connection Back to Idle
 }
@@ -44,7 +50,8 @@ std::unique_ptr<MariaDBPool::mariadb_session_struct> MariaDBPool::get()
 			mariadb_session_pool.pop_front();
 		} else {
 			mariadb_session.reset(new mariadb_session_struct());
-			mariadb_session->connector.init(login_data.host, login_data.port, login_data.user, login_data.password, login_data.db);
+			mariadb_session->connector.init(login_data.host, login_data.port, login_data.user, login_data.password, login_data.db,
+				login_data.ssl, login_data.ssl_verify, login_data.ssl_ca, login_data.ssl_cert, login_data.ssl_key);
 			mariadb_session->connector.connect();
 			mariadb_session->query.init(mariadb_session->connector);
 		}

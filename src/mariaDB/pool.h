@@ -32,7 +32,9 @@ public:
 		std::unordered_map<std::string, std::vector<MariaDBStatement> > statements;
 	};
 
-	void init(std::string &host, unsigned int &port, std::string &user, std::string &password, std::string &db);
+	void init(std::string &host, unsigned int &port, std::string &user, std::string &password, std::string &db,
+		bool ssl = false, bool ssl_verify = false,
+		const std::string &ssl_ca = "", const std::string &ssl_cert = "", const std::string &ssl_key = "");
 	std::unique_ptr<mariadb_session_struct> get();
 	void putBack(std::unique_ptr<mariadb_session_struct> mariadb_session);
 	void idleCleanup();
@@ -44,7 +46,12 @@ private:
 		std::string user;
 		std::string password;
 		std::string db;
-		unsigned int port;
+		unsigned int port = 3306;
+		bool ssl = false;
+		bool ssl_verify = false;
+		std::string ssl_ca;
+		std::string ssl_cert;
+		std::string ssl_key;
 	};
 	login_data_struct login_data;
 
