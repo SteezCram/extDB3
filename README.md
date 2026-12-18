@@ -1,5 +1,5 @@
 # extDB3
-I have created this repository as an archive to download extDB3, since the repository was closed by bitbucket https://bitbucket.org/torndeco/extdb3/.
+This is now the Official extDB3, since the repository was closed by bitbucket https://bitbucket.org/torndeco/extdb3/. and since the original maintainer torndeco abandoned the project. 
 
 Both Linux (`extDB3.so`, `extDB3_x64.so`) and Windows (`extDB3.dll`, `extDB3_x64.dll`) x86 & x64 binaries are included (**v1.035**).
 
