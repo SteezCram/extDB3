@@ -1,14 +1,3 @@
-/*
-	Queues a fire-and-forget async SQL or SQL_CUSTOM query (no result returned).
-
-	Params:
-		_queryOrCall  STRING  Raw SQL query or SQL_CUSTOM call name
-		_params       ARRAY   Optional SQL_CUSTOM parameters (colon-safe) (default: [])
-		_protocolId   STRING  Protocol handle (default: last initialized protocol)
-
-	Returns:
-		BOOL queued
-*/
 params [
 	["_queryOrCall", "", [""]],
 	["_params", [], [[]]],

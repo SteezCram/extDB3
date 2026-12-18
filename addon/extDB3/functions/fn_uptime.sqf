@@ -1,12 +1,3 @@
-/*
-	Returns extDB3 uptime in the requested unit ("SECONDS", "MINUTES", or "HOURS").
-
-	Params:
-		_unit  STRING  "SECONDS" (default), "MINUTES", or "HOURS"
-
-	Returns:
-		NUMBER uptime (or -1 on failure)
-*/
 params [["_unit", "SECONDS", [""]]];
 
 if !(call extDB3_fnc_isLoaded) exitWith { -1 };

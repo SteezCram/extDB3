@@ -1,12 +1,3 @@
-/*
-	Converts a SteamID64 string or player object to a 32-char BattlEye GUID.
-
-	Params:
-		_target  STRING|OBJECT  SteamID64 string or player unit
-
-	Returns:
-		STRING BattlEye GUID (or "" if invalid / not loaded)
-*/
 params [["_target", "", ["", objNull]]];
 
 if !(call extDB3_fnc_isLoaded) exitWith { "" };

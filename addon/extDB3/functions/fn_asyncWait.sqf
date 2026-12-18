@@ -1,16 +1,3 @@
-/*
-	Runs an async query in scheduled environment (spawn) and waits for the result.
-	Automatically handles multi-part [5] responses.
-
-	Params:
-		_queryOrCall  STRING  Raw SQL query or SQL_CUSTOM call name
-		_params       ARRAY   Optional SQL_CUSTOM parameters (colon-safe) (default: [])
-		_protocolId   STRING  Protocol handle (default: last initialized protocol)
-		_timeout      NUMBER  Max seconds to wait before aborting (default: 15)
-
-	Returns:
-		[BOOL ok, ANY rowsOrError]
-*/
 params [
 	["_queryOrCall", "", [""]],
 	["_params", [], [[]]],

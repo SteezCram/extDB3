@@ -1,14 +1,3 @@
-/*
-	Runs a synchronous SQL or SQL_CUSTOM query via RVExtensionArgs.
-
-	Params:
-		_queryOrCall  STRING  Raw SQL query or SQL_CUSTOM call name
-		_params       ARRAY   Optional SQL_CUSTOM parameters (colon-safe) (default: [])
-		_protocolId   STRING  Protocol handle (default: last initialized protocol)
-
-	Returns:
-		[BOOL ok, ANY rowsOrError]
-*/
 params [
 	["_queryOrCall", "", [""]],
 	["_params", [], [[]]],

@@ -1,13 +1,3 @@
-/*
-	Strips characters commonly used for SQL/protocol separator injection from untrusted text.
-
-	Params:
-		_text      STRING  Input string to sanitize
-		_badChars  STRING  Characters to remove (default: `:"';\`)
-
-	Returns:
-		STRING sanitized text
-*/
 params [
 	["_text", "", [""]],
 	["_badChars", ":""';\", [""]]

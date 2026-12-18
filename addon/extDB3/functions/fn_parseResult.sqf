@@ -1,8 +1,3 @@
-/*
-	Safely parses an extDB3 SQF array response.
-	Uses parseSimpleArray first (no code execution), falling back to call compile
-	only for legacy TEXT2 single-quoted strings or NULL objNull payloads.
-*/
 params [["_raw", "", [""]]];
 
 if (_raw isEqualTo "") exitWith { [] };

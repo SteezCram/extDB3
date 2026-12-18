@@ -1,17 +1,3 @@
-/*
-	Connects a database profile from extdb3-conf.ini and attaches a protocol.
-
-	Params:
-		_profile        STRING  Section name in extdb3-conf.ini (e.g. "Database")
-		_protocolType   STRING  "SQL" or "SQL_CUSTOM" (default: "SQL")
-		_protocolId     STRING  Protocol handle name (default: _profile)
-		_protocolOption STRING  Protocol option / custom ini (default: "TEXT" for SQL)
-		_lock           BOOL    Lock extDB3 after setup (default: false)
-		_lockCode       STRING  Optional unlock code when locking (default: "")
-
-	Returns:
-		[BOOL success, STRING protocolIdOrError]
-*/
 params [
 	["_profile", "", [""]],
 	["_protocolType", "SQL", [""]],
@@ -30,7 +16,6 @@ private _dbCall = "extDB3" callExtension ["ADD_DATABASE", [_profile]];
 _dbCall params [["_dbRaw", ""], ["_dbCode", 1]];
 private _dbParsed = [_dbRaw] call extDB3_fnc_parseResult;
 
-// Allow re-init when the profile is already connected (e.g. Eden editor preview restart)
 if (_dbCode != 0 && { !((_dbParsed param [1, ""]) isEqualTo "Already Connected to Database") }) exitWith
 {
 	[false, _dbParsed param [1, _dbRaw]]

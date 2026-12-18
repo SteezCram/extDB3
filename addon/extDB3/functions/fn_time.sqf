@@ -1,13 +1,3 @@
-/*
-	Returns server local or UTC timestamp array [Y, M, D, H, M, S].
-
-	Params:
-		_utc     BOOL          Use UTC time instead of local time (default: false)
-		_offset  NUMBER|ARRAY  Optional hour offset or [Y,M,D,H,M,S] offset array for local time
-
-	Returns:
-		ARRAY [year, month, day, hour, minute, second] or []
-*/
 params [
 	["_utc", false, [false]],
 	["_offset", nil, [0, []]]

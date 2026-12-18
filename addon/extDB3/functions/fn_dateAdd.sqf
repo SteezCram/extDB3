@@ -1,13 +1,3 @@
-/*
-	Adds a duration [days, hours, minutes, seconds] to a [Y, M, D, H, M, S] timestamp.
-
-	Params:
-		_dateArray  ARRAY  Base timestamp [Y, M, D, H, M, S]
-		_addArray   ARRAY  Offset [days, hours, minutes, seconds]
-
-	Returns:
-		ARRAY [Y, M, D, H, M, S] or []
-*/
 params [
 	["_dateArray", [], [[]]],
 	["_addArray", [], [[]]]

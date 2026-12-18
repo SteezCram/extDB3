@@ -22,7 +22,6 @@ else
 	extDB3_var_version = compileFinal str _version;
 	extDB3_var_hasCallback = compileFinal (if (_cbStatus) then { "true" } else { "false" });
 
-	// Reset per-mission callback registry in localNamespace so clients cannot tamper with it
 	localNamespace setVariable ["extDB3_var_callbacks", createHashMap];
 
 	private _prevEh = missionNamespace getVariable ["extDB3_var_cbEH", -1];
@@ -47,7 +46,6 @@ else
 		private _entry = _callbacks deleteAt _ticketKey;
 		_entry params ["_code", "_userArgs"];
 
-		// Assemble multi-part response automatically when extension signals [5]
 		if (_payload isEqualTo [5]) then
 		{
 			private _chunks = [];

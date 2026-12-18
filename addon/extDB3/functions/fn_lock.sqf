@@ -1,13 +1,3 @@
-/*
-	Locks or unlocks extDB3 setup commands.
-
-	Params:
-		_lockCode  STRING  Optional lock/unlock passcode (default: "")
-		_unlock    BOOL    When true, unlocks using _lockCode instead of locking (default: false)
-
-	Returns:
-		BOOL success
-*/
 params [
 	["_lockCode", "", [""]],
 	["_unlock", false, [false]]

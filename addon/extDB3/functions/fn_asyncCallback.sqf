@@ -1,17 +1,3 @@
-/*
-	Runs a non-blocking async query and delivers [BOOL ok, ANY rowsOrError, ANY callbackArgs]
-	to _callback via native ExtensionCallback (falls back to asyncWait if unavailable).
-
-	Params:
-		_queryOrCall   STRING  Raw SQL query or SQL_CUSTOM call name
-		_callback      CODE    Callback invoked as [_ok, _data, _callbackArgs] call _callback
-		_callbackArgs  ANY     Optional context passed through to _callback (default: [])
-		_params        ARRAY   Optional SQL_CUSTOM parameters (colon-safe) (default: [])
-		_protocolId    STRING  Protocol handle (default: last initialized protocol)
-
-	Returns:
-		STRING ticketId (or "" on failure)
-*/
 params [
 	["_queryOrCall", "", [""]],
 	["_callback", {}, [{}]],
