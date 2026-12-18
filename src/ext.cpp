@@ -299,25 +299,24 @@ Ext::Ext(std::string shared_library_path)
 		#endif
 		logger->set_pattern("%v");
 
-		logger->info("");
-		logger->info("extDB3: https://github.com/SteezCram/extDB3/wiki");
-		logger->info("extDB3: Version: {0}", EXTDB_VERSION);
-		#ifdef __GNUC__
-			#ifndef DEBUG_TESTING
-				logger->info("extDB3: Linux Version");
-			#else
-				logger->info("extDB3: Linux Debug Version");
-			#endif
+		const char *platform_name =
+		#ifdef _WIN32
+			(sizeof(void *) == 8) ? "Windows x64" : "Windows x86";
+		#else
+			(sizeof(void *) == 8) ? "Linux x64" : "Linux x86";
 		#endif
 
-		#ifdef _MSC_VER
-			#ifndef DEBUG_LOGGING
-				logger->info("extDB3: Windows Version");
-			#else
-				logger->info("extDB3: Windows Debug Version");
-				logger->info("");
-			#endif
-		#endif
+		logger->info("");
+		logger->info(R"(               _     ____   ____   _____)");
+		logger->info(R"(  ___  __  __ | |_  |  _ \ | __ ) |___ /)");
+		logger->info(R"( / _ \ \ \/ / | __| | | | ||  _ \   |_ \)");
+		logger->info(R"(|  __/  >  <  | |_  | |_| || |_) | ___) |)");
+		logger->info(R"( \___| /_/\_\  \__| |____/ |____/ |____/)");
+		logger->info("===========================================");
+		logger->info("  extDB3 v{0}  |  {1}", EXTDB_VERSION, platform_name);
+		logger->info("  https://github.com/Ni1kko/extDB3");
+		logger->info("===========================================");
+		logger->info("");
 
 		#ifdef TEST_APP
 			console->info("Welcome to extDB3 Test Application");
@@ -329,19 +328,6 @@ Ext::Ext(std::string shared_library_path)
 			console->info("");
 			console->info("Type 'test' for spam test");
 			console->info("Type 'quit' to exit");
-		#else
-			logger->info("Message: All development for extDB3 is done on a Linux Dedicated Server");
-			logger->info("Message: If you would like to Donate to extDB3 Development");
-			logger->info("Message: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=2SUEFTGABTAM2");
-			logger->info("Message: Also leave a message if there is any particular feature you would like to see added.");
-			logger->info("Message: Thanks for all the people that have donated.");
-			logger->info("Message: Torndeco: 18/05/15");
-			logger->info("");
-			logger->info("Message: This version was modified and include some improvement");
-			logger->info("Message: The worker threads limitation was removed");
-			logger->info("Message: Steez: 30/10/2020");
-			logger->info("");
-			logger->info("");
 		#endif
 
 		if (!conf_found)
@@ -405,12 +391,8 @@ Ext::Ext(std::string shared_library_path)
 			threads.reserve(static_cast<std::size_t>(ext_info.max_threads));
 			for (int i = 0; i < ext_info.max_threads; ++i)
 			{
-				logger->info("extDB3: ...");
 				threads.emplace_back([this]() { io_service.run(); });
 			}
-
-			logger->info("");
-			logger->info("");
 
 			#ifdef _WIN32
 				logger->set_pattern(ext_info.console_enabled ? "[%H:%M:%S:%f] [%l] [T%t] %v" : "[%H:%M:%S:%f %z] [Thread %t] %v");

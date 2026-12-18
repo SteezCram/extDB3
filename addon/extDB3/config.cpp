@@ -4,7 +4,7 @@ class CfgPatches
 	{
 		projectName="extDB3";
 		author="Torndeco";
-		version="1.035";
+		version="1.036";
 		requiredAddons[] = {};
 		units[] = {};
 	};
